@@ -2,19 +2,20 @@
 # NEON AQUATIC site metadata (the 34 sites in the macroinvertebrate bundle).
 # Lookup of site code -> human-readable name, NEON domain, state, coordinates,
 # aquatic type (lake / river / stream), and a one-line bio so the picker teaches
-# as you choose. Source: NEON aquatic field-site descriptions
+# as you choose. The type follows NEON's recorded aquaticSiteType: ARIK is the
+# "Arikaree River" by name but a wadeable stream in every NEON field record. Source: NEON aquatic field-site descriptions
 # (https://www.neonscience.org/field-sites). Coordinates come from the bundle
 # (meta$lat / meta$lng), so the picker map uses the real reach location.
 # ---------------------------------------------------------------------------
 
 neon_sites <- tibble::tribble(
   ~site,  ~domain, ~name,                                   ~state, ~type,    ~bio,
-  "ARIK", "D10",  "Arikaree River",                         "CO",   "river",  "A shallow High Plains river on the Colorado eastern plains that runs warm and often goes dry in late summer.",
+  "ARIK", "D10",  "Arikaree River",                         "CO",   "stream", "A shallow High Plains river on the Colorado eastern plains that runs warm and often goes dry in late summer.",
   "BARC", "D03",  "Lake Barco",                             "FL",   "lake",   "A clear, acidic sandhill lake on the Ordway-Swisher reserve in north-central Florida.",
   "BIGC", "D17",  "Upper Big Creek",                        "CA",   "stream", "A cold, steep granite headwater stream in the southern Sierra Nevada of California.",
   "BLDE", "D12",  "Blacktail Deer Creek",                   "WY",   "stream", "A clear mountain stream in the sagebrush and forest of northern Yellowstone, Wyoming.",
   "BLUE", "D11",  "Blue River",                             "OK",   "stream", "A spring-fed stream over limestone in the Arbuckle Mountains of south-central Oklahoma.",
-  "BLWA", "D08",  "Black Warrior River (Lower Flint)",      "AL",   "river",  "A warm, slow lowland river in the coastal plain of west-central Alabama.",
+  "BLWA", "D08",  "Black Warrior River",                    "AL",   "river", "A warm, slow lowland river in the coastal plain of west-central Alabama.",
   "CARI", "D19",  "Caribou Creek",                          "AK",   "stream", "A boreal stream draining permafrost-influenced black-spruce country near Fairbanks, Alaska.",
   "COMO", "D13",  "Como Creek",                             "CO",   "stream", "A cold, high-elevation snowmelt stream below Niwot Ridge in the Colorado Front Range.",
   "CRAM", "D05",  "Crampton Lake",                          "WI",   "lake",   "A small, clear north-temperate forest lake in the Northwoods of Wisconsin.",
