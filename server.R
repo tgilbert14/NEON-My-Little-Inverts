@@ -583,12 +583,28 @@ server <- function(input, output, session) {
   })
 
   # ---- exact-stratum selectors ------------------------------------------
+  # Each selector opens on the choice whose water type + habitat + sampler
+  # family was sampled at the most events (ties alphabetical), so a site opens
+  # on its best-supported series: SYCA used to open on pool + core, 3 events,
+  # beside riffle + surber with 15.
+  richest_choice <- function(part, column) {
+    if (is.null(part) || !nrow(part)) return(NULL)
+    family <- paste(part$aquaticSiteType, part$habitatType, part$samplerType,
+                    sep = "\x1f")
+    events <- tapply(as.character(part$eventID), family,
+                     function(x) length(unique(x)))
+    value <- as.character(part[[column]])[match(names(events), family)]
+    best <- tapply(as.numeric(events), value, max)
+    choices <- sort(names(best))
+    choices[[which.max(best[choices])]]
+  }
+
   observeEvent(rv$strata, {
     strata <- rv$strata
     if (is.null(strata) || !nrow(strata)) return()
     choices <- sort(unique(as.character(strata$aquaticSiteType)))
     updateSelectInput(session, "stratumAquaticType", choices = choices,
-                      selected = choices[[1L]])
+                      selected = richest_choice(strata, "aquaticSiteType"))
     updateSelectizeInput(
       session, "taxonStratum", choices = inv_stratum_choices(strata),
       selected = as.character(strata$stratum_key[[1L]]), server = TRUE
@@ -601,7 +617,7 @@ server <- function(input, output, session) {
     part <- strata[strata$aquaticSiteType == input$stratumAquaticType, , drop = FALSE]
     choices <- sort(unique(as.character(part$habitatType)))
     updateSelectInput(session, "stratumHabitat", choices = choices,
-                      selected = if (length(choices)) choices[[1L]] else NULL)
+                      selected = richest_choice(part, "habitatType"))
   }, ignoreInit = TRUE)
 
   observeEvent(list(rv$strata, input$stratumAquaticType, input$stratumHabitat), {
@@ -614,7 +630,7 @@ server <- function(input, output, session) {
     ]
     choices <- sort(unique(as.character(part$samplerType)))
     updateSelectInput(session, "stratumSampler", choices = choices,
-                      selected = if (length(choices)) choices[[1L]] else NULL)
+                      selected = richest_choice(part, "samplerType"))
   }, ignoreInit = TRUE)
 
   # NEON field dataQF per exact stratum, computed at runtime from the retained
@@ -1395,6 +1411,9 @@ server <- function(input, output, session) {
       write.csv(rows, file, row.names = FALSE, na = "")
     }
   )
+  # The per-status file is live once a flag is picked; before that it would
+  # be a header-only CSV.
+  observe(shinyjs::toggleState("qcStatusCsv", condition = !is.null(qc_status_pick())))
 
   # Every opportunity that is not a quantified community or that carries any
   # overlapping support flag, with its review tier attached.
@@ -1427,9 +1446,6 @@ server <- function(input, output, session) {
     content = function(file) write.csv(qc_report_rows(), file,
                                        row.names = FALSE, na = "")
   )
-  # The per-status file is live once a flag is picked; before that it would
-  # be a header-only CSV.
-  observe(shinyjs::toggleState("qcStatusCsv", condition = !is.null(qc_status_pick())))
 
   output$opportunityTable <- DT::renderDT({
     req(rv$opportunities)
