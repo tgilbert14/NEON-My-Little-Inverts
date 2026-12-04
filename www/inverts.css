@@ -596,6 +596,10 @@ body {
 .picker-map-wrap { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 6px 20px var(--shadow); margin: 6px auto 4px; max-width: 1040px; }
 .dt-wrap { width: 100%; }
 .dt-wrap .dataTables_wrapper { width: 100%; }
+/* Long free-text columns (server.R dt()) keep a readable width instead of
+   wrapping one word per line beside the long numeric column names. */
+table.dataTable th.dt-longtext, table.dataTable td.dt-longtext { min-width: 24em; }
+table.dataTable td.dt-nowrap { white-space: nowrap; }
 .sizelab-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin: 2px 0 10px; }
 .sizelab-hint { font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
 .sizelab-controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; margin: 4px 0 8px; }

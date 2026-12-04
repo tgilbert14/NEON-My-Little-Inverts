@@ -54,13 +54,33 @@ server <- function(input, output, session) {
   }
 
   dt <- function(data, page_length = 12L, escape = TRUE, search = FALSE) {
+    # A table that fits on one page drops the pager and the "Showing 1 to n"
+    # line; a longer one keeps both.
+    paged <- NROW(data) > page_length
+    # Long free-text columns (rank lists, definitions) get a readable width;
+    # squeezed by the automatic layout they wrapped one word per line and
+    # made every row of the network table about 190 px tall.
+    # Short labels (site names, codes) stay on one line.
+    text_width <- vapply(data, function(x) {
+      if (!(is.character(x) || is.factor(x))) return(0L)
+      w <- nchar(as.character(x))
+      if (all(is.na(w))) 0L else as.integer(max(w, na.rm = TRUE))
+    }, integer(1))
+    long_text <- unname(which(text_width > 50L)) - 1L
+    short_text <- unname(which(text_width > 0L & text_width <= 50L)) - 1L
+    column_defs <- c(
+      if (length(long_text)) list(list(targets = long_text, className = "dt-longtext")),
+      if (length(short_text)) list(list(targets = short_text, className = "dt-nowrap"))
+    )
     DT::datatable(
       data, rownames = FALSE, escape = escape, selection = "none",
       options = list(
         pageLength = page_length,
         scrollX = TRUE,
         autoWidth = TRUE,
-        dom = if (isTRUE(search)) "ftip" else "tip"
+        columnDefs = if (length(column_defs)) column_defs else list(),
+        dom = paste0(if (isTRUE(search)) "f" else "", "t", if (paged) "ip" else ""),
+        language = list(emptyTable = "No rows for this selection.")
       ),
       class = "compact stripe hover"
     )

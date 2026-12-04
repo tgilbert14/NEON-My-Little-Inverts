@@ -367,6 +367,10 @@ app_theme <- bs_theme(version = 5, bg = "#f8fdfd", fg = DDL$ink,
 asset_url <- function(path) { f <- file.path("www", path)
   v <- if (file.exists(f)) as.integer(as.numeric(file.mtime(f))) else 0L; sprintf("%s?v=%s", path, v) }
 spin <- function(x, img = NULL) shinycssloaders::withSpinner(x, color = DDL$teal, type = 6)
+# A DTOutput inside a bslib card is a fill item with a fixed 400 px basis: a long
+# table was clipped (its pager hidden) and spilled over the buttons below it. A
+# plain full-width div breaks the fill chain, so each table takes its rows' height.
+dt_out <- function(id) div(class = "dt-wrap", DT::DTOutput(id))
 info_pop <- function(title, ..., placement = "auto")
   bslib::popover(tags$span(class = "info-dot", `aria-label` = paste("About:", title),
                            bsicons::bs_icon("info-circle", a11y = "deco")),

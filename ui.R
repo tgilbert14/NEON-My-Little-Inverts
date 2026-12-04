@@ -266,7 +266,7 @@ ui <- bslib::page_fillable(
           div(class = "download-row",
               downloadButton("strataCsv", "Download selected strata (CSV)",
                              class = "btn-outline-dark btn-sm")),
-          DT::DTOutput("strataTable")
+          dt_out("strataTable")
         )
       ),
 
@@ -306,7 +306,7 @@ ui <- bslib::page_fillable(
           div(class = "download-row",
               downloadButton("taxaCsv", "Download this stratum (CSV)",
                              class = "btn-outline-dark btn-sm")),
-          DT::DTOutput("taxaTable")
+          dt_out("taxaTable")
         )
       ),
 
@@ -345,7 +345,7 @@ ui <- bslib::page_fillable(
           div(class = "download-row",
               downloadButton("networkCsv", "Download network table (CSV)",
                              class = "btn-outline-dark btn-sm")),
-          DT::DTOutput("networkTable")
+          dt_out("networkTable")
         ),
         card(
           full_screen = TRUE,
@@ -353,7 +353,7 @@ ui <- bslib::page_fillable(
           selectizeInput("searchTaxon", "Taxon name", choices = NULL, width = "100%",
                          options = list(placeholder = "Type a taxon name")),
           uiOutput("networkTaxonNote"),
-          DT::DTOutput("networkTaxonTable")
+          dt_out("networkTaxonTable")
         )
       ),
 
@@ -377,7 +377,7 @@ ui <- bslib::page_fillable(
               p("Flags are evidence for review. The app never removes a row because of a flag."))),
           uiOutput("qcFlagChips"),
           uiOutput("qcStatusNote"),
-          DT::DTOutput("qcStatusTable"),
+          dt_out("qcStatusTable"),
           div(class = "download-row",
               downloadButton("qcStatusCsv", "Download selected status (CSV)",
                              class = "btn-outline-dark btn-sm"),
@@ -387,7 +387,7 @@ ui <- bslib::page_fillable(
         layout_columns(
           col_widths = breakpoints(sm = 12, lg = c(6, 6)),
           card(card_head("diagram-3", "Primary-status definitions"),
-               DT::DTOutput("statusDefinitions")),
+               dt_out("statusDefinitions")),
           card(card_head("check2-square", "Bundle reconciliation"),
                uiOutput("qcReconciliation"))
         ),
@@ -405,7 +405,7 @@ ui <- bslib::page_fillable(
             ),
             selected = "field", width = "100%"
           ),
-          DT::DTOutput("qcIssueTable")
+          dt_out("qcIssueTable")
         ),
         card(
           full_screen = TRUE,
@@ -415,14 +415,14 @@ ui <- bslib::page_fillable(
                              class = "btn-outline-dark btn-sm"),
               downloadButton("codebookCsv", "Download codebook (CSV)",
                              class = "btn-outline-dark btn-sm")),
-          DT::DTOutput("opportunityTable")
+          dt_out("opportunityTable")
         ),
         layout_columns(
           col_widths = breakpoints(sm = 12, lg = c(7, 5)),
           card(card_head("braces", "Metric contract"),
-               DT::DTOutput("metricContractTable")),
+               dt_out("metricContractTable")),
           card(card_head("fingerprint", "Source + build provenance"),
-               DT::DTOutput("provenanceTable"))
+               dt_out("provenanceTable"))
         )
       ),
 
