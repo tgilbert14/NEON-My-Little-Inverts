@@ -18,8 +18,14 @@ server <- function(input, output, session) {
         xaxis = list(gridcolor = grid, linecolor = line),
         yaxis = list(gridcolor = grid, linecolor = line),
         showlegend = legend,
-        legend = list(bgcolor = "rgba(0,0,0,0)", orientation = "h", y = -0.2),
-        margin = list(l = left, r = 30, t = 42, b = 64),
+        # Above the plot, left-aligned: a legend at a fixed fraction below the
+        # plot ran into the axis title on the shorter charts. Plotly grows the
+        # top margin to fit however many rows the legend wraps to.
+        legend = list(bgcolor = "rgba(0,0,0,0)", orientation = "h",
+                      x = 0, xanchor = "left", y = 1.02, yanchor = "bottom"),
+        # The wider right margin keeps the legend's last column clear of the
+        # camera button in the top-right corner.
+        margin = list(l = left, r = if (isTRUE(legend)) 48 else 30, t = 42, b = 64),
         hoverlabel = list(
           bgcolor = if (dark) "rgba(11,42,48,0.97)" else "rgba(16,42,51,0.95)",
           bordercolor = DDL$aqua,
