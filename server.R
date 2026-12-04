@@ -1008,6 +1008,16 @@ server <- function(input, output, session) {
     if (!y %in% names(inv_comparison_choices)) y <- "n_count_samples"
     data <- SITE_INDEX
     data$name <- site_name_vec(data$site)
+    # Colour by the water type NEON recorded. The index lists every value seen,
+    # so a site with one untyped field row reads "(not recorded) | stream";
+    # that level had no colour and SYCA and TOOK were drawn transparent. The
+    # table and CSV keep the index value as it is.
+    recorded <- lapply(strsplit(as.character(data$aquaticSiteType), " | ", fixed = TRUE),
+                       function(x) setdiff(trimws(x), c("(not recorded)", "")))
+    type <- vapply(recorded, function(x) if (length(x) == 1L) x else NA_character_,
+                   character(1))
+    data$type_label <- ifelse(!is.na(type) & type %in% names(TYPE_LAB),
+                              unname(TYPE_LAB[type]), "Not recorded")
     data$x_value <- num(data[[x]])
     data$y_value <- num(data[[y]])
     attr(data, "x_key") <- x
@@ -1040,9 +1050,13 @@ server <- function(input, output, session) {
     y_key <- attr(data, "y_key")
     sizes <- 10 + 14 * sqrt(pmax(0, data$n_opportunities) /
                             max(1, data$n_opportunities, na.rm = TRUE))
+    type_colors <- c(stats::setNames(unname(TYPE_COL), unname(TYPE_LAB[names(TYPE_COL)])),
+                     "Not recorded" = "#94a7ad")
+    data$type_label <- factor(data$type_label,
+                              levels = intersect(names(type_colors), data$type_label))
     plotly::plot_ly(
       data, x = ~x_value, y = ~y_value, type = "scatter", mode = "markers",
-      color = ~aquaticSiteType, colors = TYPE_COL,
+      color = ~type_label, colors = type_colors,
       marker = list(size = sizes, opacity = 0.82,
                     line = list(color = "#ffffff", width = 1)),
       text = ~paste0(
