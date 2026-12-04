@@ -442,7 +442,7 @@ server <- function(input, output, session) {
       div(
         class = "hero-grid",
         hero(meta$n_opportunities, "field opportunities", "clipboard-data"),
-        hero(meta$n_count_samples, "count-eligible", "123", "terra"),
+        hero(meta$n_count_samples, "count-eligible", "check2-square", "terra"),
         hero(meta$n_density_samples, "density-eligible", "rulers", "pine"),
         hero(meta$n_taxa_recorded, "mixed-rank taxa recorded", "bug-fill", "gold"),
         hero(meta$n_events, "collection events", "calendar3")
@@ -537,9 +537,12 @@ server <- function(input, output, session) {
     )))))
     div(
       class = "denominator-note compact-note", bs_icon("info-circle"),
-      tags$span(sprintf(
+      tags$span(if (missing_date > 0L) sprintf(
         "%s opportunities are shown. %s have no usable collection date and remain in a separate category.",
         inv_value(nrow(rv$opportunities)), inv_value(missing_date)
+      ) else sprintf(
+        "All %s opportunities are shown; every one has a usable collection date.",
+        inv_value(nrow(rv$opportunities))
       ))
     )
   })

@@ -222,8 +222,9 @@ ui <- bslib::page_fillable(
             div(class = "tab-head-text",
                 h4("Compare like with like"),
                 p(paste(
-                  "Choose one water type, habitat, and sampler family.",
-                  "Points then vary by event only; no modal-method or pooled-site shortcut is used."
+                  "Pick one water type, habitat, and sampler. Each point is one",
+                  "collection event sampled that way; methods are never mixed and",
+                  "sites are never pooled."
                 )),
                 span(class = "scope-chip scope-site", bs_icon("geo-alt-fill"),
                      " One site · one method family"))),
