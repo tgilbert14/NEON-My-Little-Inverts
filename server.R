@@ -1170,11 +1170,9 @@ server <- function(input, output, session) {
   })
 
   output$networkTaxonTable <- DT::renderDT({
+    # No taxon chosen, or none indexed: the note above says so.
     rows <- network_taxon()
-    if (is.null(rows) || !nrow(rows)) return(dt(data.frame(
-      Note = "Choose a taxon to inspect exact-stratum records.",
-      stringsAsFactors = FALSE
-    )))
+    req(rows, nrow(rows) > 0L)
     keep <- c(
       "siteID", "site_name", "eventID", "aquaticSiteType", "habitatType",
       "samplerType", "scientificName", "taxonRank", "order",
@@ -1354,7 +1352,20 @@ server <- function(input, output, session) {
 
   output$qcStatusNote <- renderUI({
     status <- qc_status_pick()
-    if (is.null(status)) return(NULL)
+    if (is.null(status)) {
+      req(rv$opportunities)
+      # Same test as the chips: no review status at this site, no chips, no hint.
+      ledger <- inv_status_ledger(rv$opportunities)
+      n <- ledger$n
+      n[is.na(n)] <- 0L
+      review <- !ledger$record_status %in%
+        c("quantified_community", "reported_zero_count")
+      if (!any(n[review] > 0L)) return(NULL)
+      return(div(
+        class = "search-empty", bs_icon("info-circle"),
+        " Select a flag above to list its field rows here and download them."
+      ))
+    }
     meta <- INV_STATUS_META[INV_STATUS_META$record_status == status, ]
     rows <- qc_status_rows()
     div(
@@ -1368,11 +1379,9 @@ server <- function(input, output, session) {
   })
 
   output$qcStatusTable <- DT::renderDT({
+    # Nothing selected: the note above says what to do; no placeholder table.
     rows <- qc_status_rows()
-    if (is.null(rows)) return(dt(data.frame(
-      Note = "Select a flag above to list the field rows with that status.",
-      stringsAsFactors = FALSE
-    )))
+    req(rows)
     dt(rows, page_length = 10L, search = TRUE)
   })
 
@@ -1418,6 +1427,9 @@ server <- function(input, output, session) {
     content = function(file) write.csv(qc_report_rows(), file,
                                        row.names = FALSE, na = "")
   )
+  # The per-status file is live once a flag is picked; before that it would
+  # be a header-only CSV.
+  observe(shinyjs::toggleState("qcStatusCsv", condition = !is.null(qc_status_pick())))
 
   output$opportunityTable <- DT::renderDT({
     req(rv$opportunities)
