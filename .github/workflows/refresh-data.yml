@@ -533,6 +533,15 @@ jobs:
           git add -- "${release_paths[@]}"
           if git diff --cached --quiet -- "${release_paths[@]}"; then
             echo "No validated candidate change, including untracked scoped files."
+            # Say what the untouched review branch holds, so a stale twin of main
+            # is not mistaken for a candidate waiting on review.
+            if [ -n "$remote_head" ] && git cat-file -e "${remote_head}^{commit}" 2>/dev/null; then
+              if git diff --quiet "$remote_head" origin/main -- "${release_paths[@]}"; then
+                echo "- \`$branch\` (\`$remote_head\`) holds no release change beyond main; it can be deleted." >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "- \`$branch\` (\`$remote_head\`) still holds a candidate that differs from main; this run left it in place." >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
             exit 0
           fi
           git commit -m "data: propose validated invert refresh [bot]" \
@@ -558,6 +567,23 @@ jobs:
           if [[ "$pushed_commit" != "$published_commit" ]]; then
             echo "Published branch does not resolve to the validated candidate commit."
             exit 1
+          fi
+
+          # Warn when this push replaced a candidate still waiting on review: a
+          # head that main does not contain and whose release files differ from
+          # main's. A byte-twin of main is replaced silently; nothing is lost.
+          if [ -n "$remote_head" ]; then
+            replaced=""
+            if ! git cat-file -e "${remote_head}^{commit}" 2>/dev/null; then
+              replaced="${remote_head} (object not fetched; could not confirm it was merged)"
+            elif ! git merge-base --is-ancestor "$remote_head" origin/main && \
+                 ! git diff --quiet "$remote_head" origin/main -- "${release_paths[@]}"; then
+              replaced="${remote_head} (not merged to main)"
+            fi
+            if [ -n "$replaced" ]; then
+              echo "::warning title=Replaced a waiting candidate::$branch moved from $replaced to ${published_commit}."
+              echo "- Replaced a waiting candidate: \`$branch\` moved from $replaced to \`$published_commit\`." >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
 
           pr_count=$(gh pr list --head "$branch" --base main --state open \
