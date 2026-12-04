@@ -84,8 +84,10 @@ ui <- bslib::page_fillable(
         tags$span(class = "tb-title", "My Little Inverts")),
     div(class = "top-bar-actions",
         actionButton(
-          "help", tagList(bs_icon("question-circle"), " How to read it"),
-          class = "btn-outline-dark btn-sm tb-help"
+          "help", tagList(bs_icon("question-circle"),
+                          tags$span(class = "tb-help-label", "How to read it")),
+          class = "btn-outline-dark btn-sm tb-help",
+          title = "How to read it", `aria-label` = "How to read it"
         ),
         div(class = "tb-theme",
             tags$span(class = "tb-theme-lab", bs_icon("circle-half")),

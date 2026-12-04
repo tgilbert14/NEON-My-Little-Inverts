@@ -541,6 +541,7 @@ body {
   letter-spacing: .2px; white-space: nowrap; }
 .top-bar-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .top-bar-actions .tb-help { min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; }
+.top-bar-actions .tb-help .tb-help-label { margin-left: 6px; }
 .tb-theme { display: flex; align-items: center; gap: 6px; }
 .tb-theme-lab { color: var(--muted); font-size: 15px; display: inline-flex; align-items: center; }
 .tb-theme .form-check, .tb-theme bslib-input-dark-mode { min-height: 44px; display: inline-flex; align-items: center; margin: 0; }
@@ -548,6 +549,10 @@ body {
   .top-bar { padding: 7px 10px; }
   .top-bar-brand .tb-title { font-size: 14px; }
   .top-bar-actions { gap: 10px; }
+  /* Icon-only help button (its name stays in aria-label) keeps the bar on one line. */
+  .top-bar { flex-wrap: nowrap; }
+  .top-bar-actions { flex-wrap: nowrap; }
+  .top-bar-actions .tb-help { min-width: 44px; justify-content: center; }
   .top-bar-actions .tb-help .bi + * { display: none; }
 }
 
