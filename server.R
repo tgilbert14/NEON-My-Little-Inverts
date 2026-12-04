@@ -921,64 +921,99 @@ server <- function(input, output, session) {
     head(taxa, n)
   }
 
-  # Say so when the top-24 charts hide part of the stratum's taxon list.
-  truncation_note <- function(p, n_total, n_shown = 24L) {
-    if (n_total <= n_shown) return(p)
-    plotly::layout(p, annotations = list(list(
-      text = sprintf("Showing %d of %s taxa. The table below lists all of them.",
-                     n_shown, inv_value(n_total)),
-      xref = "paper", yref = "paper", x = 0, y = 1.02,
-      xanchor = "left", yanchor = "bottom", showarrow = FALSE,
-      font = list(size = 12, color = if (is_dark()) "#8db4ba" else DDL$muted)
-    )))
+  # The taxon bar charts show the top 24 names on a desktop-width card and the
+  # top 12, with wrapped names, on a phone, where 24 one-line names left the
+  # bars about 60 px wide. Every shown name gets its own tick label.
+  taxon_chart_shape <- function(output_id) {
+    width <- session$clientData[[paste0("output_", output_id, "_width")]]
+    narrow <- is.numeric(width) && length(width) == 1L && width > 0 && width < 500
+    list(narrow = narrow, n = if (narrow) 12L else 24L)
+  }
+  taxon_axis_labels <- function(labels, narrow) {
+    if (!narrow) return(labels)
+    vapply(labels, function(x) paste(strwrap(x, width = 18L), collapse = "<br>"),
+           character(1), USE.NAMES = FALSE)
+  }
+
+  # Say so, in the chart and so in its PNG, when it hides part of the list.
+  # The note is the chart title, left-aligned to the whole chart, so a phone
+  # shows all of it instead of the slice above the narrow plot area.
+  taxon_chart_layout <- function(p, n_total, n_shown, narrow, x_axis) {
+    truncated <- n_total > n_shown
+    note <- if (!truncated) "" else if (narrow) sprintf(
+      "Showing %d of %s taxa.<br>The table below lists all of them.",
+      n_shown, inv_value(n_total)
+    ) else sprintf("Showing %d of %s taxa. The table below lists all of them.",
+                   n_shown, inv_value(n_total))
+    if (narrow) x_axis$title <- list(text = x_axis$title, font = list(size = 11))
+    plotly::layout(
+      p,
+      title = list(
+        text = note, x = 0, xref = "container", xanchor = "left", pad = list(l = 8),
+        font = list(size = 12, color = if (is_dark()) "#8db4ba" else DDL$muted)
+      ),
+      margin = list(l = if (narrow) 96L else 220L, r = if (narrow) 14L else 30L,
+                    t = if (!truncated) 30L else if (narrow) 56L else 42L,
+                    b = if (narrow) 84L else 64L),
+      xaxis = modifyList(x_axis, list(tickangle = 0, nticks = if (narrow) 4L else NULL)),
+      yaxis = list(title = "", tickmode = "linear", dtick = 1, automargin = TRUE,
+                   tickfont = list(size = if (narrow) 10 else 12)),
+      showlegend = FALSE
+    )
   }
 
   output$taxonSupportPlot <- renderPlotly({
+    shape <- taxon_chart_shape("taxonSupportPlot")
     n_total <- nrow(selected_taxa())
-    taxa <- top_taxa(selected_taxa())
+    taxa <- top_taxa(selected_taxa(), shape$n)
     if (!nrow(taxa)) return(note_plot("No positive taxon records in this stratum."))
-    taxa$taxon_label <- factor(taxa$taxon_label, levels = rev(taxa$taxon_label))
+    taxa$hover_label <- taxa$taxon_label
+    axis_labels <- taxon_axis_labels(taxa$taxon_label, shape$narrow)
+    taxa$taxon_label <- factor(axis_labels, levels = rev(axis_labels))
     color <- ifelse(inv_true(taxa$is_ept), DDL$teal, "#94a7ad")
     plotly::plot_ly(
       taxa, x = ~support_pct, y = ~taxon_label, type = "bar", orientation = "h",
       marker = list(color = color), customdata = ~n_count_eligible_samples,
+      text = ~hover_label, textposition = "none",
       hovertemplate = paste0(
-        "%{y}<br>support %{x:.1f}%<br>",
+        "%{text}<br>support %{x:.1f}%<br>",
         "count-eligible denominator = %{customdata}<extra></extra>"
       )
     ) %>%
       plotly_theme(legend = FALSE, left = 220L) %>%
-      plotly::layout(
-        xaxis = list(title = "Samples with positive count / count-eligible samples",
-                     ticksuffix = "%", range = c(0, 100)),
-        yaxis = list(title = ""), showlegend = FALSE
-      ) %>%
-      truncation_note(n_total)
+      taxon_chart_layout(n_total, nrow(taxa), shape$narrow, list(
+        title = if (shape$narrow)
+          "Samples with positive count /<br>count-eligible samples" else
+          "Samples with positive count / count-eligible samples",
+        ticksuffix = "%", range = c(0, 100)
+      ))
   })
 
   output$taxonCountPlot <- renderPlotly({
+    shape <- taxon_chart_shape("taxonCountPlot")
     taxa <- selected_taxa()
     if (!nrow(taxa)) return(note_plot("No positive taxon records in this stratum."))
     n_total <- nrow(taxa)
     taxa <- taxa[order(-num(taxa$total_estimated_count)), , drop = FALSE]
-    taxa <- head(taxa, 24L)
-    taxa$taxon_label <- factor(taxa$taxon_label, levels = rev(taxa$taxon_label))
+    taxa <- head(taxa, shape$n)
+    taxa$hover_label <- taxa$taxon_label
+    axis_labels <- taxon_axis_labels(taxa$taxon_label, shape$narrow)
+    taxa$taxon_label <- factor(axis_labels, levels = rev(axis_labels))
     plotly::plot_ly(
       taxa, x = ~total_estimated_count, y = ~taxon_label,
       type = "bar", orientation = "h", marker = list(color = DDL$gold),
       customdata = ~n_count_eligible_samples,
+      text = ~hover_label, textposition = "none",
       hovertemplate = paste0(
-        "%{y}<br>expanded count sum %{x:,.1f}<br>",
+        "%{text}<br>expanded count sum %{x:,.1f}<br>",
         "count-eligible denominator = %{customdata}<br>",
         "collection record, not a population count<extra></extra>"
       )
     ) %>%
       plotly_theme(legend = FALSE, left = 220L) %>%
-      plotly::layout(
-        xaxis = list(title = "Expanded laboratory count sum", rangemode = "tozero"),
-        yaxis = list(title = ""), showlegend = FALSE
-      ) %>%
-      truncation_note(n_total)
+      taxon_chart_layout(n_total, nrow(taxa), shape$narrow, list(
+        title = "Expanded laboratory count sum", rangemode = "tozero"
+      ))
   })
 
   taxa_display <- reactive({

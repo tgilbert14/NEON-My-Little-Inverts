@@ -291,13 +291,13 @@ ui <- bslib::page_fillable(
           col_widths = breakpoints(sm = 12, lg = c(6, 6)),
           card(
             full_screen = TRUE,
-            card_head("record-circle", "Sample support (top 24 taxa)"),
-            spin(plotlyOutput("taxonSupportPlot", height = "440px"))
+            card_head("record-circle", "Sample support by taxon"),
+            spin(plotlyOutput("taxonSupportPlot", height = "560px"))
           ),
           card(
             full_screen = TRUE,
-            card_head("123", "Expanded laboratory counts (top 24 taxa)"),
-            spin(plotlyOutput("taxonCountPlot", height = "440px"))
+            card_head("123", "Expanded laboratory counts by taxon"),
+            spin(plotlyOutput("taxonCountPlot", height = "560px"))
           )
         ),
         card(
