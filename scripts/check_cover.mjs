@@ -300,9 +300,14 @@ requireContract(/INV_MANIFEST_PHASE=prestamp/.test(workflow)
   && /bash scripts\/test_post_deploy_smoke\.sh/.test(workflow)
   && /INV_RELEASE_IDENTITY_MODE=write INV_WRITE_PAGES_RELEASE=1/.test(workflow)
   && /INV_MANIFEST_PHASE=final/.test(workflow)
-  && /INV_RELEASE_IDENTITY_MODE=verify INV_WRITE_PAGES_RELEASE=1/.test(workflow)
-  && /Reject a stale committed identity on pull requests/.test(workflow),
+  && /INV_RELEASE_IDENTITY_MODE=verify INV_WRITE_PAGES_RELEASE=1/.test(workflow),
 "clean validator does not generate and reverify the exact production identity");
+// Pull requests run check.yml only; ci/test.sh rejects a stale committed
+// identity there (verify mode, then a local rewrite that must change nothing).
+requireContract(/INV_RELEASE_IDENTITY_MODE=verify INV_WRITE_PAGES_RELEASE=1/.test(checkTests)
+  && /Rscript --vanilla scripts\/regen_release_identity\.R/.test(checkTests)
+  && !/^\s*pull_request:/m.test(workflow),
+"check does not reject a stale committed identity, or refresh-data.yml still runs on pull requests");
 requireContract(/release\/production-identity\.json/.test(identityWriter)
   && /docs["', ]+release\.json|docs", "release\.json/.test(identityWriter),
 "identity writer does not publish both runtime and Pages receipts");
