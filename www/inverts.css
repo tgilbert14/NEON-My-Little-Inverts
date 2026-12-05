@@ -542,6 +542,13 @@ body {
 .top-bar-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .top-bar-actions .tb-help { min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; }
 .top-bar-actions .tb-help .tb-help-label { margin-left: 6px; }
+/* Bootstrap does not flip btn-outline-dark for the dark theme: the help button
+   drew near-black on the night background. */
+[data-bs-theme="dark"] .top-bar-actions .tb-help {
+  --bs-btn-color: var(--ink); --bs-btn-border-color: var(--muted);
+  --bs-btn-hover-color: var(--bg); --bs-btn-hover-bg: var(--ink); --bs-btn-hover-border-color: var(--ink);
+  --bs-btn-active-color: var(--bg); --bs-btn-active-bg: var(--ink); --bs-btn-active-border-color: var(--ink);
+}
 .tb-theme { display: flex; align-items: center; gap: 6px; }
 .tb-theme-lab { color: var(--muted); font-size: 15px; display: inline-flex; align-items: center; }
 .tb-theme .form-check, .tb-theme bslib-input-dark-mode { min-height: 44px; display: inline-flex; align-items: center; margin: 0; }
