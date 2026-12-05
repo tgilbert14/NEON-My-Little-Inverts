@@ -1412,9 +1412,10 @@ server <- function(input, output, session) {
       write.csv(rows, file, row.names = FALSE, na = "")
     }
   )
-  # The per-status file is live once a flag is picked; before that it would
-  # be a header-only CSV.
-  observe(shinyjs::toggleState("qcStatusCsv", condition = !is.null(qc_status_pick())))
+  # The per-status download appears once a flag is picked; before that it
+  # would be a header-only CSV. Hidden rather than disabled: Shiny's download
+  # binding drops the "disabled" class, so a disabled link still looked live.
+  observe(shinyjs::toggle("qcStatusCsv", condition = !is.null(qc_status_pick())))
 
   # Every opportunity that is not a quantified community or that carries any
   # overlapping support flag, with its review tier attached.
