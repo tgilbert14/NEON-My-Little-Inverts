@@ -1063,7 +1063,7 @@
         "Maintainer": "Jennifer Bryan <jenny@posit.co>",
         "Repository": "RSPM",
         "Date/Publication": "2026-04-17 05:11:01 UTC",
-        "Built": "R 4.5.0; x86_64-pc-linux-gnu; 2026-08-12 19:36:33 UTC; unix",
+        "Built": "R 4.5.0; x86_64-pc-linux-gnu; 2026-12-01 16:28:07 UTC; unix",
         "RemoteType": "standard",
         "RemotePkgRef": "glue",
         "RemoteRef": "glue",
@@ -3218,7 +3218,7 @@
       "checksum": "aed1f762810e7e251d4d4afc9ba77c5b"
     },
     "global.R": {
-      "checksum": "c924e7565ab55a48b50ed69c4dff0084"
+      "checksum": "e70fb48a8372e045a22ae6d8e548d0ed"
     },
     "R/inv_helpers.R": {
       "checksum": "d7534612ea0d972167d52f903531bfe7"
@@ -3227,16 +3227,16 @@
       "checksum": "3dacd23ca753d3c3f86555a4392b2715"
     },
     "R/site_metadata.R": {
-      "checksum": "c0ffd7ed477bce9c38e90d09338ee1a1"
+      "checksum": "014972d4e53af63d387cb2323688d674"
     },
     "release/production-identity.json": {
-      "checksum": "f76f762ce7b67c1e6e5bc99b4396af1b"
+      "checksum": "c2e8650a11287dd28718e1a20ae82cc9"
     },
     "server.R": {
-      "checksum": "c0ff6efbb6acb69ff25da5b944e191b5"
+      "checksum": "ca44722c5196dbba8f36c883b67c2313"
     },
     "ui.R": {
-      "checksum": "d81bb6f78f38f92f8b88d36f8d201507"
+      "checksum": "b3deb19f26c4f56c7e3f4036d36035e4"
     },
     "www/app.js": {
       "checksum": "d80c3fc19765780c56782000c5e70aec"
@@ -3251,13 +3251,13 @@
       "checksum": "e1acfd9d3aca6a89642dc5a076562e96"
     },
     "www/inverts.css": {
-      "checksum": "c0778b7a2fda677cb21890f0b4399065"
+      "checksum": "ca4a6b7618d2754418493a5975c9f376"
     },
     "www/pincards.js": {
       "checksum": "f1a3092b489c3aedf9696ec51422c9e5"
     },
     "www/poster.css": {
-      "checksum": "c29bb65d7e8bc75779aeb3cc26f78866"
+      "checksum": "816ab699cd5541a13dc9b94fc2e7d5d9"
     },
     "www/styles.css": {
       "checksum": "d5bcc1283d4bfaef9c3879df337ac582"
