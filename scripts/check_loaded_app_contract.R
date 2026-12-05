@@ -15,7 +15,7 @@ root <- if (file.exists("ui.R")) "." else ".."
 path <- function(...) file.path(root, ...)
 
 r_files <- c("global.R", "ui.R", "server.R", "R/inv_helpers.R",
-             "R/report_pdf.R")
+             "R/report_pdf.R", "R/sampling_notes.R")
 for (file in r_files) {
   parsed <- tryCatch(parse(file = path(file)), error = identity)
   expect(!inherits(parsed, "error"), sprintf("%s parses", file))
@@ -34,7 +34,8 @@ prohibited_claims <- c(
   paste0("pollution", "[- ]sensitive"), "health[ -]score"
 )
 claim_files <- c(
-  "ui.R", "server.R", "R/report_pdf.R", "README.md", "docs/index.html",
+  "ui.R", "server.R", "R/report_pdf.R", "R/sampling_notes.R", "README.md",
+  "docs/index.html",
   "docs/DATA-TAKEAWAYS.md", "www/styles.css", "www/inverts.css"
 )
 for (pattern in prohibited_claims) {
@@ -44,7 +45,8 @@ for (pattern in prohibited_claims) {
 }
 
 loaded_r <- paste(text[c("global.R", "ui.R", "server.R", "R/inv_helpers.R",
-                         "R/report_pdf.R")], collapse = "\n")
+                         "R/report_pdf.R", "R/sampling_notes.R")],
+                  collapse = "\n")
 
 # The producer intentionally uses a lean dependency set, so keep a reviewed
 # app-local allowlist for the exact bsicons 0.1.2 vocabulary used by the UI.
@@ -813,9 +815,197 @@ em_dash_hits <- function(file) {
   sum(grepl("\u2014|&mdash;|&#8212;|&#x2014;", code, perl = TRUE))
 }
 for (file in c("server.R", "R/inv_helpers.R", "R/report_pdf.R",
-               "www/pincards.js")) {
+               "R/sampling_notes.R", "www/pincards.js")) {
   expect(em_dash_hits(file) == 0L,
          sprintf("%s has no em dash on a non-comment line", file))
 }
+
+# ---- 2026-12 effort pass: sampling notes and effort-aware numbers ----------
+# R/sampling_notes.R is the one source for the dated notes. Every note obeys
+# the copy limits on every committed site, every measured number quoted in
+# SAMPLING_NOTES is recomputed here from data/sites/*.rds, and each changed
+# estimator has a regression on a real site where old and new values differ.
+sys.source(path("R/sampling_notes.R"), envir = environment)
+site_files <- sort(list.files(path("data", "sites"), pattern = "[.]rds$",
+                              full.names = TRUE))
+bundles <- stats::setNames(lapply(site_files, readRDS),
+                           sub("[.]rds$", "", basename(site_files)))
+expect(length(bundles) == 34L, "the effort checks read all 34 committed sites")
+expect(identical(names(environment$SAMPLING_NOTES),
+                 environment$INV_SAMPLING_NOTE_COLUMNS),
+       "SAMPLING_NOTES has the shared column contract")
+all_notes <- do.call(rbind, lapply(names(bundles), function(site) {
+  environment$sampling_notes_for(site, bundles[[site]])
+}))
+expect(nrow(all_notes) >= 3L * 34L,
+       "every site gets at least the three network-wide notes")
+expect(all(nchar(all_notes$label) <= 40L),
+       "every sampling-note label is at most 40 characters")
+expect(all(lengths(strsplit(all_notes$text, "[[:space:]]+")) <= 30L),
+       "every sampling note is at most 30 words")
+expect(all(grepl("[.]$", all_notes$text)) &&
+         !any(grepl("[.] [A-Z]", all_notes$text)),
+       "every sampling note is one sentence")
+expect(all(all_notes$kind %in% environment$INV_SAMPLING_NOTE_KINDS) &&
+         all(nzchar(all_notes$source_label)) &&
+         all(grepl("^https://", all_notes$source_url)),
+       "every sampling note has a known kind and a NEON or bundle source")
+expect(!any(grepl("—", c(all_notes$label, all_notes$text))),
+       "sampling notes carry no em dash")
+
+event_year <- function(opportunities) substr(as.character(opportunities$eventID), 6L, 9L)
+all_opportunities <- do.call(rbind, lapply(bundles, function(b) {
+  b$opportunities[, c("siteID", "eventID", "collectDate", "samplingImpractical",
+                      "sampling_practical", "count_eligible", "sampleID")]
+}))
+bout_size <- table(all_opportunities$eventID)
+bout_year <- substr(names(bout_size), 6L, 9L)
+expect(all(tapply(as.integer(bout_size), bout_year, stats::median) == 8),
+       "design note: the median bout has 8 samples in every year of the release")
+logistics_year <- substr(as.character(all_opportunities$collectDate), 1L, 4L)[
+  tolower(trimws(all_opportunities$samplingImpractical)) %in% "logistical"
+]
+logistics_by_year <- table(logistics_year)
+expect(identical(names(which.max(logistics_by_year)), "2020") &&
+         max(logistics_by_year) > 4 * max(logistics_by_year[names(logistics_by_year) != "2020"]),
+       "COVID note: logistical cancellations cluster in 2020")
+blde <- bundles$BLDE$opportunities
+blde_2022 <- blde[event_year(blde) == "2022", , drop = FALSE]
+expect(length(unique(blde_2022$eventID)) == 3L && nrow(blde_2022) == 24L &&
+         !any(blde_2022$sampling_practical %in% TRUE) &&
+         !any(blde_2022$count_eligible %in% TRUE),
+       "flood note: BLDE's three 2022 bouts took no samples")
+rank_rows <- do.call(rbind, lapply(bundles, function(b) {
+  t <- b$taxon_strata
+  data.frame(site = t$siteID, year = as.integer(substr(t$eventID, 6L, 9L)),
+             species = t$taxonRank %in% c("species", "subspecies"),
+             stringsAsFactors = FALSE)
+}))
+before_lab <- tapply(rank_rows$species[rank_rows$year %in% 2018:2022],
+                     rank_rows$site[rank_rows$year %in% 2018:2022], mean)
+after_lab <- tapply(rank_rows$species[rank_rows$year %in% 2023:2024],
+                    rank_rows$site[rank_rows$year %in% 2023:2024], mean)
+paired <- intersect(names(before_lab), names(after_lab))
+expect(length(paired) == 34L &&
+         sum(after_lab[paired] < before_lab[paired]) == 27L,
+       "second-lab note: the species-level share fell at 27 of 34 sites")
+
+# D1: the taxon chart plots mean density per m², not the summed count. At
+# MCRA (step pool, Surber) Baetis bicaudatus cx. summed 14 over 3 samples in
+# April 2021 and 116 over 8 in June 2023: an 8.3-fold rise in the old bar,
+# 3.1-fold in density.
+mcra_taxa <- bundles$MCRA$taxon_strata
+baetis_bar <- function(event) {
+  key <- sprintf("MCRA␞MCRA.%s␞stream␞stepPool␞surber", event)
+  rows <- environment$inv_taxon_density_rows(
+    mcra_taxa[mcra_taxa$stratum_key == key, , drop = FALSE]
+  )
+  rows[grepl("^Baetis bicaudatus", rows$scientificName), , drop = FALSE]
+}
+baetis_2021 <- baetis_bar("20210414")
+baetis_2023 <- baetis_bar("20230606")
+expect(nrow(baetis_2021) == 1L && nrow(baetis_2023) == 1L &&
+         baetis_2021$total_estimated_count == 14 &&
+         baetis_2023$total_estimated_count == 116 &&
+         abs(baetis_2021$mean_sample_density_m2 - 50.18) < 0.01 &&
+         abs(baetis_2023$mean_sample_density_m2 - 155.91) < 0.01,
+       "taxon density bars: MCRA Baetis plots 50.2 and 155.9 per m², not 14 and 116")
+baetis_csv <- environment$inv_taxa_csv(baetis_2023)
+expect(identical(names(baetis_csv), environment$INV_TAXA_CSV_COLUMNS) &&
+         baetis_csv$sum_expanded_count_over_n_count_eligible_samples == 116 &&
+         !"total_estimated_count" %in% names(baetis_csv),
+       "taxon CSV keeps the raw sum only under its denominator-bearing name")
+expect(grepl("x = ~mean_sample_density_m2", server_text, fixed = TRUE) &&
+         !grepl("x = ~total_estimated_count", server_text, fixed = TRUE),
+       "the taxon chart's x axis is mean density")
+
+# D2: the hero tile names the years taxa recorded pools.
+expect(identical(environment$inv_taxa_recorded_years(
+  bundles$SYCA$taxon_strata, bundles$SYCA$event_strata), "2017 to 2024") &&
+    identical(environment$inv_taxa_recorded_years(
+      bundles$ARIK$taxon_strata, bundles$ARIK$event_strata), "2014 to 2024"),
+  "taxa recorded spans: SYCA 2017 to 2024, ARIK 2014 to 2024")
+post_deploy_browser <- paste(readLines(path("scripts/post_deploy_browser.mjs"),
+                                       warn = FALSE), collapse = "\n")
+expect(grepl('label: "taxa recorded, 2017 to 2024", value: "245"',
+             post_deploy_browser, fixed = TRUE),
+       "the post-deploy probe expects SYCA's dated taxa-recorded tile")
+
+# D3: the stratum series break at missed bouts and carry the dated marks.
+bigc <- bundles$BIGC
+bigc_riffle <- bigc$event_strata[
+  bigc$event_strata$habitatType == "riffle" &
+    bigc$event_strata$samplerType == "surber" &
+    is.finite(as.numeric(bigc$event_strata$mean_sample_density_m2)), , drop = FALSE
+]
+bigc_breaks <- environment$inv_series_break_dates(
+  bigc_riffle$collectDate_min, bigc_riffle$eventID,
+  environment$inv_site_events(bigc$opportunities)
+)
+expect(sum(format(bigc_breaks, "%Y") == "2020") == 3L,
+       "BIGC riffle series breaks at its three missed 2020 bouts, so 2019 never joins 2021")
+bigc_series <- environment$inv_insert_series_breaks(
+  data.frame(plot_date = as.Date(bigc_riffle$collectDate_min),
+             value = as.numeric(bigc_riffle$mean_sample_density_m2)),
+  bigc_breaks
+)
+gap_rows <- which(is.na(bigc_series$value))
+expect(length(gap_rows) == length(bigc_breaks) &&
+         all(diff(as.numeric(bigc_series$plot_date)) >= 0),
+       "series breaks are empty rows in date order")
+bigc_dates <- as.Date(bigc_riffle$collectDate_min)
+bigc_marks <- environment$inv_effort_marks(
+  environment$sampling_notes_for("BIGC", bigc),
+  c(min(bigc_dates) - 45, max(bigc_dates) + 45), range(bigc_dates),
+  width_px = 600
+)
+mark_text <- vapply(bigc_marks$annotations, `[[`, character(1), "text")
+expect(setequal(mark_text, c("Standard ID targets from October 2018",
+                             "2020: COVID, fewer visits",
+                             "2023: second lab, fewer species IDs")) &&
+         sum(vapply(bigc_marks$shapes, `[[`, character(1), "type") == "rect") == 1L,
+       "BIGC series carry the October 2018 and 2023 lines and the 2020 band")
+mark_hover <- vapply(bigc_marks$annotations, `[[`, character(1), "hovertext")
+mark_hover_lines <- unlist(strsplit(mark_hover, "<br>", fixed = TRUE))
+expect(all(grepl("Source: ", mark_hover, fixed = TRUE)) &&
+         all(nchar(mark_hover_lines) <= 56L) &&
+         length(mark_hover_lines) > length(mark_hover),
+       "each mark's hover gives its sentence and source in short lines that stay inside the chart")
+
+# D4 and D5: notes measured from the bundle.
+cupe_notes <- environment$sampling_notes_for("CUPE", bundles$CUPE)
+expect("May 2015: 8 STREON-reach samples" %in% cupe_notes$label &&
+         any(grepl("8 extra samples from the STREON reach, the downstream 500 m (16 in total)",
+                   cupe_notes$text, fixed = TRUE)),
+       "CUPE May 2015 carries its 8 STREON-reach samples of 16")
+expect(identical(
+  environment$inv_sampler_swap_sentence(bigc$event_strata, "stream", "run"),
+  paste("NEON sampled this run with Surber (2018 to 2019), Hess (2021 to 2023)",
+        "and modified kicknet (2024); each sampler is its own series, so compare",
+        "a sampler only with itself.")
+), "BIGC run names its three samplers and their years")
+swap_matches_samplers <- vapply(bundles, function(b) {
+  st <- b$event_strata
+  st <- st[!is.na(as.Date(substr(st$collectDate_min, 1L, 10L))), , drop = FALSE]
+  groups <- unique(st[c("aquaticSiteType", "habitatType")])
+  all(vapply(seq_len(nrow(groups)), function(i) {
+    in_group <- st$aquaticSiteType == groups$aquaticSiteType[[i]] &
+      st$habitatType == groups$habitatType[[i]]
+    several <- length(unique(st$samplerType[in_group])) > 1L
+    sentence <- environment$inv_sampler_swap_sentence(
+      st, groups$aquaticSiteType[[i]], groups$habitatType[[i]]
+    )
+    identical(several, !is.null(sentence))
+  }, logical(1)))
+}, logical(1))
+expect(all(swap_matches_samplers),
+       "a sampler-swap sentence appears exactly where a habitat had several samplers")
+bigc_effort <- environment$sampling_effort_by_year(bigc$opportunities)
+expect(identical(unlist(bigc_effort[bigc_effort$Year == "2020", -1L],
+                        use.names = FALSE), c(3L, 24L, 24L, 0L)),
+       "effort table: BIGC 2020 had 3 bouts, 24 planned samples, none taken")
+expect(length(environment$inv_mean_identified_by_stratum(
+  bundles$SYCA$opportunities)) == 0L,
+  "bundles without n_individuals_identified show no identified column")
 
 cat(sprintf("Loaded-app contract checks passed (%d checks).\n", checks))

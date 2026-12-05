@@ -58,7 +58,7 @@ const expectedSycaStats = [
   { label: "field opportunities", value: "193" },
   { label: "count-eligible", value: "121" },
   { label: "density-eligible", value: "121" },
-  { label: "mixed-rank taxa recorded", value: "245" },
+  { label: "taxa recorded, 2017 to 2024", value: "245" },
   { label: "collection events", value: "17" },
 ];
 

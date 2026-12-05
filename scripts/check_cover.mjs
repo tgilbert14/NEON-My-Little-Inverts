@@ -38,7 +38,7 @@ requireContract(existsSync(resolve(root, "scripts/check_loaded_app_contract.R"))
 requireContract(!existsSync(resolve(root, "R/check_loaded_app_contract.R")), "executable loaded-app checker must not be auto-sourced from R/");
 requireContract(
   JSON.stringify(readdirSync(resolve(root, "R")).filter((name) => name.endsWith(".R")).sort())
-    === JSON.stringify(["inv_helpers.R", "report_pdf.R", "site_metadata.R"]),
+    === JSON.stringify(["inv_helpers.R", "report_pdf.R", "sampling_notes.R", "site_metadata.R"]),
   "deployed R/ helper family differs from the exact non-executable allowlist",
 );
 
@@ -343,7 +343,7 @@ requireContract(/#nationalPicker/.test(postDeployBrowser)
   && /label: "field opportunities", value: "193"/.test(postDeployBrowser)
   && /label: "count-eligible", value: "121"/.test(postDeployBrowser)
   && /label: "density-eligible", value: "121"/.test(postDeployBrowser)
-  && /label: "mixed-rank taxa recorded", value: "245"/.test(postDeployBrowser)
+  && /label: "taxa recorded, 2017 to 2024", value: "245"/.test(postDeployBrowser)
   && /label: "collection events", value: "17"/.test(postDeployBrowser)
   && /counter\?\.dataset\.target === value/.test(postDeployBrowser)
   && /counter\.textContent\.trim\(\) === value/.test(postDeployBrowser)
@@ -409,6 +409,7 @@ const emDashSources = [
   ["global.R", "r"],
   ["R/inv_helpers.R", "r"],
   ["R/report_pdf.R", "r"],
+  ["R/sampling_notes.R", "r"],
   ["www/app.js", "js"],
   ["www/pincards.js", "js"],
 ];
