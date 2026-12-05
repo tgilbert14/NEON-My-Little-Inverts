@@ -42,14 +42,14 @@ default, SRER, is a dry-land site with no aquatic sampling.
    **How this site was sampled** under each chart opens the site's effort by
    year with each note and its source.
 
-   ![Event strata for SYCA stream riffles sampled with a Surber sampler: denominator cards, mean density by event with standard-error bars, and the EPT share by event](assets/walkthrough-03-event-strata.jpg)
+   ![Event strata for SYCA stream riffles sampled with a Surber sampler: denominator cards, mean density by event with standard-error bars, and the EPT share by event, each with the 2020 COVID band, the 2023 second-lab line and a break at every missed bout](assets/walkthrough-03-event-strata.jpg)
 
 4. **Look inside one stratum.** On **Taxon records**, choose one event, water
    type, habitat, and sampler. The bars show the share of count-eligible
    samples each taxon turned up in and its mean collection density per square
    metre; the table below lists every taxon.
 
-   ![Taxon records for one SYCA stratum: sample support and expanded laboratory counts for the top 24 of 25 taxa, each name with its identification rank](assets/walkthrough-04-taxon-records.jpg)
+   ![Taxon records for one SYCA stratum: sample support and mean collection density per square metre for the top 24 of 25 taxa, each name with its identification rank](assets/walkthrough-04-taxon-records.jpg)
 
 5. **Compare effort across the network.** **Network effort** plots any two
    effort or record counts for all 34 sites. It compares how much was sampled,
