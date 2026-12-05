@@ -152,20 +152,14 @@ Rscript -e 'pkgs <- c("shiny", "bslib", "bsicons", "dplyr", "tidyr", "stringr", 
 Rscript -e 'shiny::runApp(".", port = 7414, launch.browser = FALSE)'
 ```
 
-Then open <http://127.0.0.1:7414/>. The offline checks the pull-request
-validator also runs:
+Then open <http://127.0.0.1:7414/>. Before you push, run the same checks CI
+runs (the app's own tests are listed in `ci/test.sh`):
 
 ```sh
-Rscript --vanilla scripts/test_inv_source_contract.R
-Rscript --vanilla scripts/test_inv_science_contract.R
-Rscript --vanilla scripts/test_inv_producer.R
-Rscript --vanilla scripts/test_inv_release_verifier.R
-Rscript --vanilla scripts/check_loaded_app_contract.R
-Rscript --vanilla scripts/test_release_identity.R
-bash scripts/test_post_deploy_smoke.sh
-node scripts/check_cover.mjs
-node scripts/check_custom_message_handlers.mjs
+bash ci/local.sh
 ```
+
+[`ci/README.md`](ci/README.md) explains each step.
 
 A full NEON fetch (`scripts/fetch_inv_all.R`) needs a `NEON_TOKEN`; see
 `.env.example`.
@@ -184,12 +178,23 @@ A full NEON fetch (`scripts/fetch_inv_all.R`) needs a `NEON_TOKEN`; see
   `automation/invert-data-refresh`, and only from a run on `main`. It opens or
   updates one `data-refresh` issue, warns if it replaces a candidate still
   waiting for review, and never pushes `main` or opens its own PR.
+- **Pull requests.** Every pull request has to pass one workflow, `check`
+  (`.github/workflows/check.yml`, explained in [`ci/README.md`](ci/README.md)).
+  It runs the tests in `ci/test.sh`, starts the app, and checks
+  `manifest.json`: file checksums against the files, and package names,
+  versions and sources against what it installs from the dated snapshot.
 - **Deploy.** Posit Connect Cloud watches `main`, so a person's reviewed merge
-  is the deploy. `post-deploy.yml` then waits until Pages and Connect both serve
-  the merged release identity and checks the live pages in a browser.
-- **Release identity.** `manifest.json`, `release/production-identity.json` and
-  `docs/release.json` come only from the validator: on a pull request it
-  recomputes them and fails if the committed copies differ.
+  is the deploy. The `live` workflow then waits until Pages and Connect both
+  serve the merged release identity and checks the live pages in a browser; a
+  failure opens or updates a production-outage issue.
+- **Release identity.** `release/production-identity.json` and
+  `docs/release.json` bind the data, the published files, every root
+  `docs/*.md` except the handoff, and the manifest's package records. `check`
+  recomputes the identity from the committed files and fails if the committed
+  copies differ. To regenerate them after a change, dispatch the refresh
+  workflow on your branch with `skip_download=true` and commit the
+  `manifest.json`, `release/production-identity.json` and `docs/release.json`
+  from its `invert-refresh-<sha>` artifact.
 
 ### Data pipeline
 
@@ -199,6 +204,7 @@ scripts/build_inv_data.R           verified source -> science contract -> 34 sit
 scripts/build_cross_site.R         network index from the hashed site bundles (no fetch)
 scripts/build_search_index.R       taxon search index from the hashed site bundles (no fetch)
 scripts/verify_refresh_candidate.R independent candidate, roster, schema and headline-oracle gate
+scripts/check_derived_drift.R      committed indexes equal a rebuild from the bundles (content, not bytes)
 scripts/write_release_identity.R   validator-only Pages and Connect identity
 scripts/post_deploy_smoke.sh       waits for both hosts to serve the exact validated identity
 scripts/post_deploy_browser.mjs    live browser check of the cover and the Connect app
@@ -231,8 +237,8 @@ until a person moves it; the weekly run goes red when a newer release appears.
    estimand, then `docs/DATA-TAKEAWAYS.md` from the receipt-bound release.
    Re-verify that every Insecta row still has an order before keeping the
    "Assigned to an order" note that no unassigned count can be EPT.
-4. Open one reviewed PR whose head passes the validator, including the
-   exact-identity check. The merge is the deploy; then confirm the post-deploy
+4. Open one reviewed PR whose head passes `check`, including the
+   exact-identity check. The merge is the deploy; then confirm the `live`
    workflow proves the new release identity on Pages and Connect.
 
 ## Repo layout
@@ -248,7 +254,8 @@ manifest.json              Connect Cloud manifest (validator output; terra 1.8-5
 docs/                      Pages cover (index.html), release.json, science contract, project status, handoff
 scripts/                   fetch, producer, validator, identity and manifest writers, tests, gates
 assets/                    README screenshots (not deployed)
-.github/workflows/         refresh-data.yml (refresh and pull-request validator), post-deploy.yml
+.github/workflows/         check.yml (every pull request), live.yml (after each merge), refresh-data.yml
+ci/                        what the check and live workflows run (see ci/README.md)
 ```
 
 The pin-card PNG export uses html-to-image (MIT), vendored byte for byte from
