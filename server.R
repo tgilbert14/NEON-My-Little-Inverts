@@ -488,9 +488,15 @@ server <- function(input, output, session) {
   output$heroStats <- renderUI({
     meta <- rv$meta
     if (is.null(meta)) return(NULL)
-    hero <- function(value, label, icon, tone = "navy") {
+    # `years` joins the label ("taxa recorded, 2014 to 2024"); `note` puts the
+    # tile's caveat one tap away instead of on the tile.
+    hero <- function(value, label, icon, tone = "navy", years = NULL,
+                     note = NULL) {
       value <- num(value)
       missing <- length(value) != 1L || !is.finite(value)
+      shown <- if (length(years) == 1L && !is.na(years)) {
+        paste0(label, ", ", years)
+      } else label
       div(
         class = paste0("hero-stat hero-", tone,
                        if (missing) " hero-grayed" else ""),
@@ -498,10 +504,15 @@ server <- function(input, output, session) {
         div(
           if (missing) div(class = "hs-v", "n/a") else
             div(class = "hs-v count-up", `data-target` = value, "0"),
-          div(class = "hs-l", label)
+          # The info dot sits beside .hs-l, not inside it, so the label's
+          # text is the label alone (the post-deploy probe reads it).
+          if (is.null(note)) div(class = "hs-l", shown) else
+            div(class = "hs-lrow", div(class = "hs-l", shown),
+                info_pop(shown, p(note), placement = "bottom"))
         )
       )
     }
+    taxa_years <- inv_taxa_recorded_years(rv$taxa, rv$strata)
     div(
       class = "hero-band",
       div(
@@ -521,7 +532,8 @@ server <- function(input, output, session) {
         hero(meta$n_opportunities, "field opportunities", "clipboard-data"),
         hero(meta$n_count_samples, "count-eligible", "check2-square", "terra"),
         hero(meta$n_density_samples, "density-eligible", "rulers", "pine"),
-        hero(meta$n_taxa_recorded, "mixed-rank taxa recorded", "bug-fill", "gold"),
+        hero(meta$n_taxa_recorded, "taxa recorded", "bug-fill", "gold",
+             years = taxa_years, note = inv_taxa_recorded_sentence(taxa_years)),
         hero(meta$n_events, "collection events", "calendar3")
       )
     )
@@ -649,7 +661,15 @@ server <- function(input, output, session) {
         inv_value(rv$meta$n_unstratifiable)
       ))),
       tags$li(HTML(sprintf(
-        "The record contains <b>%s taxa recorded</b> at mixed identification ranks; a family can appear beside its own genera. Ranks present: %s.",
+        paste(
+          "%s the record contains <b>%s taxa recorded</b>, pooled over all habitats and samplers at mixed identification ranks, so a family can appear beside its own genera.",
+          "The count grows with the number of samples and years, so it is not richness. Ranks present: %s."
+        ),
+        local({
+          span <- inv_taxa_recorded_years(rv$taxa, rv$strata)
+          if (is.na(span)) "Across all years" else
+            paste("From", htmltools::htmlEscape(span))
+        }),
         inv_value(rv$meta$n_taxa_recorded), htmltools::htmlEscape(rank_text)
       ))),
       tags$li(paste(
@@ -1731,6 +1751,9 @@ server <- function(input, output, session) {
       req(rv$bundle)
       summary <- rv$bundle$site_summary
       provenance <- inv_provenance_table(rv$bundle)
+      # Taxa recorded pools these years, every habitat and sampler, and mixed
+      # identification ranks; the span travels with the number.
+      summary$taxa_recorded_years <- inv_taxa_recorded_years(rv$taxa, rv$strata)
       summary$source_release <- rv$bundle$provenance$source$release %||% NA_character_
       summary$source_sha256 <- rv$bundle$provenance$source$artifact_sha256 %||%
         NA_character_

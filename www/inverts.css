@@ -806,3 +806,10 @@ button.qc-flag-click {
 .sampling-notes li { margin-bottom: 8px; font-size: 13.5px; line-height: 1.5; }
 .sampling-notes .sampling-source { color: var(--muted); font-size: 12px; white-space: normal; }
 .sampling-notes-csv { margin-right: auto; font-size: 13px; }
+/* The taxa-recorded tile: label and info dot side by side. The dot sits
+   outside .hs-l so the label's text is the label alone. */
+.hero-stat .hs-lrow { display: flex; align-items: flex-start; gap: 5px; margin-top: 3px; }
+.hero-stat .hs-lrow .hs-l { margin-top: 0; }
+.hero-stat .hs-lrow .info-dot { color: #8fb6bc !important; font-size: 13px; line-height: 1.25; cursor: pointer; }
+.hero-stat .hs-lrow .info-dot:hover,
+.hero-stat .hs-lrow .info-dot:focus-visible { color: #6fe0ea !important; }
