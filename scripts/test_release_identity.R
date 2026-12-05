@@ -126,6 +126,7 @@ make_fixture <- function(root, reverse = FALSE) {
     "server.R" = "fixture server\n",
     "R/inv_helpers.R" = "fixture app helper\n",
     "R/report_pdf.R" = "fixture report helper\n",
+    "R/sampling_notes.R" = "fixture sampling notes\n",
     "R/site_metadata.R" = "fixture site metadata\n",
     "www/app.js" = "fixture app\n",
     "www/assets/poster.webp" = "fixture runtime poster\n",
@@ -330,7 +331,7 @@ make_fixture <- function(root, reverse = FALSE) {
 
   runtime_files <- sort(c(
     "global.R", "ui.R", "server.R", "R/inv_helpers.R", "R/report_pdf.R",
-    "R/site_metadata.R", "www/app.js",
+    "R/sampling_notes.R", "R/site_metadata.R", "www/app.js",
     "www/assets/poster.webp", "data/site_index.rds", "data/cross_site.rds",
     "data/search_index.rds", "data/source_receipt.json",
     "data/release_contract.rds", bundle_paths, "data-sample/demo.rds"
