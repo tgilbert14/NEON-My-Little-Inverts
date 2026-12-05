@@ -18,15 +18,30 @@ server <- function(input, output, session) {
         xaxis = list(gridcolor = grid, linecolor = line),
         yaxis = list(gridcolor = grid, linecolor = line),
         showlegend = legend,
-        legend = list(bgcolor = "rgba(0,0,0,0)", orientation = "h", y = -0.2),
-        margin = list(l = left, r = 30, t = 42, b = 64),
+        # Above the plot, left-aligned: a legend at a fixed fraction below the
+        # plot ran into the axis title on the shorter charts. Plotly grows the
+        # top margin to fit however many rows the legend wraps to.
+        legend = list(bgcolor = "rgba(0,0,0,0)", orientation = "h",
+                      x = 0, xanchor = "left", y = 1.02, yanchor = "bottom"),
+        # The wider right margin keeps the legend's last column clear of the
+        # camera button in the top-right corner.
+        margin = list(l = left, r = if (isTRUE(legend)) 48 else 30, t = 42, b = 64),
         hoverlabel = list(
           bgcolor = if (dark) "rgba(11,42,48,0.97)" else "rgba(16,42,51,0.95)",
           bordercolor = DDL$aqua,
           font = list(color = "#fff", family = "Rubik", size = 13)
         )
       ) %>%
-      plotly::config(displayModeBar = FALSE, responsive = TRUE)
+      plotly::config(
+        displayModeBar = TRUE, displaylogo = FALSE, responsive = TRUE,
+        # Keep only the camera: every other default 2-D button is removed.
+        modeBarButtonsToRemove = list(
+          "zoom2d", "pan2d", "select2d", "lasso2d", "zoomIn2d", "zoomOut2d",
+          "autoScale2d", "resetScale2d", "hoverClosestCartesian",
+          "hoverCompareCartesian", "toggleSpikelines"
+        ),
+        toImageButtonOptions = list(format = "png", scale = 2)
+      )
   }
 
   note_plot <- function(message, icon = "\U0001F990") {
@@ -44,17 +59,61 @@ server <- function(input, output, session) {
       plotly::config(displayModeBar = FALSE)
   }
 
-  dt <- function(data, page_length = 12L, escape = TRUE) {
+  dt <- function(data, page_length = 12L, escape = TRUE, search = FALSE) {
+    # A table that fits on one page drops the pager and the "Showing 1 to n"
+    # line; a longer one keeps both.
+    paged <- NROW(data) > page_length
+    # Long free-text columns (rank lists, definitions) get a readable width;
+    # squeezed by the automatic layout they wrapped one word per line and
+    # made every row of the network table about 190 px tall.
+    # Short labels (site names, codes, dates and times) stay on one line.
+    text_width <- vapply(data, function(x) {
+      if (inherits(x, c("Date", "POSIXt"))) return(20L)
+      if (!(is.character(x) || is.factor(x))) return(0L)
+      w <- nchar(as.character(x))
+      if (all(is.na(w))) 0L else as.integer(max(w, na.rm = TRUE))
+    }, integer(1))
+    long_text <- unname(which(text_width > 50L)) - 1L
+    short_text <- unname(which(text_width > 0L & text_width <= 50L)) - 1L
+    column_defs <- c(
+      if (length(long_text)) list(list(targets = long_text, className = "dt-longtext")),
+      if (length(short_text)) list(list(targets = short_text, className = "dt-nowrap"))
+    )
     DT::datatable(
       data, rownames = FALSE, escape = escape, selection = "none",
       options = list(
         pageLength = page_length,
         scrollX = TRUE,
         autoWidth = TRUE,
-        dom = "tip"
+        columnDefs = if (length(column_defs)) column_defs else list(),
+        dom = paste0(if (isTRUE(search)) "f" else "", "t", if (paged) "ip" else ""),
+        language = list(emptyTable = "No rows for this selection.")
       ),
       class = "compact stripe hover"
     )
+  }
+
+  # Pin-card HTML for www/pincards.js. Every data string is escaped here, so
+  # callers pass raw values. Empty or NA lines are dropped per card; the
+  # data-tag lets pincards.js pulse an existing card instead of duplicating it.
+  pin_card <- function(tag, title, ...) {
+    lines <- list(...)
+    esc <- htmltools::htmlEscape
+    vapply(seq_along(tag), function(i) {
+      parts <- vapply(lines, function(x) {
+        value <- as.character(x[[if (length(x) == 1L) 1L else i]])
+        if (!length(value) || is.na(value)) "" else value
+      }, character(1))
+      parts <- parts[nzchar(parts)]
+      paste0(
+        "<span data-tag='", esc(tag[[i]], attribute = TRUE), "'></span>",
+        "<b>", esc(title[[if (length(title) == 1L) 1L else i]]), "</b>",
+        if (length(parts)) paste0(
+          "<br/><span class='smt-pin-stats'>",
+          paste(esc(parts), collapse = "<br/>"), "</span>"
+        ) else ""
+      )
+    }, character(1))
   }
 
   rv <- reactiveValues(
@@ -91,14 +150,12 @@ server <- function(input, output, session) {
     if (is.null(SITE_INDEX) || !nrow(site_table)) return(NULL)
     div(class = "site-cards", lapply(seq_len(nrow(site_table)), function(i) {
       row <- site_table[i, , drop = FALSE]
+      # No inline JS: the delegated picker listener in www/app.js reads data-*.
+      # tags$a escapes attribute values, so a quote in a site name is inert.
       tags$a(
         class = "site-card", href = "#",
-        onclick = sprintf(
-          paste0("smtLoadStart('%s · loading…');",
-                 "Shiny.setInputValue('siteExplore','%s',{priority:'event'});",
-                 "return false;"),
-          gsub("'", "", row$name), row$site
-        ),
+        `data-site` = row$site,
+        `data-label` = sprintf("%s · %s", row$site, row$name),
         div(class = "sc-emoji", "\U0001F990"),
         div(
           class = "sc-body",
@@ -118,7 +175,9 @@ server <- function(input, output, session) {
 
   shinyjs::hide("mainTabsWrap")
 
-  ingest <- function(bundle, label) {
+  # push = TRUE adds a browser-history entry (a user picked a site), so Back
+  # returns to the picker; startup restore and Back/Forward replay use replace.
+  ingest <- function(bundle, label, push = FALSE) {
     checked <- inv_validate_bundle(bundle)
     if (!isTRUE(checked)) {
       session$sendCustomMessage("loadDone", list())
@@ -147,7 +206,7 @@ server <- function(input, output, session) {
 
     updateQueryString(
       paste0("?site=", utils::URLencode(rv$site, reserved = TRUE)),
-      mode = "replace"
+      mode = if (isTRUE(push)) "push" else "replace"
     )
     session$sendCustomMessage("invSaveSite", list(site = rv$site))
     session$sendCustomMessage("countUp", list())
@@ -155,7 +214,7 @@ server <- function(input, output, session) {
     invisible(TRUE)
   }
 
-  load_site <- function(site) {
+  load_site <- function(site, push = FALSE) {
     if (is.null(site) || !length(site) || !nzchar(site)) {
       session$sendCustomMessage("loadDone", list())
       return(invisible())
@@ -176,14 +235,20 @@ server <- function(input, output, session) {
     } else if (nrow(row)) {
       updateSelectInput(session, "site", selected = site)
     }
-    ingest(bundle, sprintf("%s · %s", site, if (nrow(row)) row$name else site))
+    ingest(bundle, sprintf("%s · %s", site, if (nrow(row)) row$name else site),
+           push = push)
   }
 
-  observeEvent(input$loadBtn, load_site(input$site))
-  observeEvent(input$siteExplore, load_site(input$siteExplore))
-  observeEvent(input$recentPick, load_site(input$recentPick))
+  observeEvent(input$loadBtn, load_site(input$site, push = TRUE))
+  observeEvent(input$siteExplore, {
+    removeModal()
+    load_site(input$siteExplore, push = TRUE)
+  })
+  observeEvent(input$recentPick, load_site(input$recentPick, push = TRUE))
 
-  observeEvent(input$changeSite, {
+  # Return to the picker. update_url = FALSE when the browser already moved
+  # (a Back press), so the history stack is left alone.
+  show_picker <- function(update_url = TRUE) {
     carry_tab(input$tabs)
     rv$bundle <- NULL
     rv$meta <- NULL
@@ -194,9 +259,10 @@ server <- function(input, output, session) {
     rv$site <- NULL
     shinyjs::hide("mainTabsWrap")
     shinyjs::show("splash")
-    updateQueryString("?", mode = "replace")
+    if (isTRUE(update_url)) updateQueryString("?", mode = "push")
     session$sendCustomMessage("kickMaps", list())
-  })
+  }
+  observeEvent(input$changeSite, show_picker(update_url = TRUE))
 
   valid_site <- function(code) {
     !is.null(code) && length(code) == 1L && nzchar(code) && code %in% site_table$site
@@ -206,13 +272,86 @@ server <- function(input, output, session) {
       parseQueryString(session$clientData$url_search %||% ""),
       error = function(e) list()
     )
-    target <- if (valid_site(query$site)) query$site else {
+    asked <- query$site %||% ""
+    if (length(asked) == 1L && nzchar(asked) && !valid_site(asked)) {
+      # An unknown ?site= code: say so, clear the URL, and stay on the picker
+      # rather than silently opening the remembered site instead.
+      shown <- substr(gsub("[^A-Za-z0-9]", "", asked), 1L, 8L)
+      showNotification(
+        sprintf("No aquatic site named %s. Pick one on the map.",
+                if (nzchar(shown)) shown else "that"),
+        type = "warning", duration = 10
+      )
+      updateQueryString("?", mode = "replace")
+      return(invisible())
+    }
+    target <- if (valid_site(asked)) asked else {
       saved <- input$invLastSite %||% ""
       if (valid_site(saved)) saved else NULL
     }
     if (is.null(target)) return(invisible())
     session$sendCustomMessage("smtLoadStart", list(label = paste0(target, " · loading…")))
     load_site(target)
+  })
+
+  # Browser Back/Forward: www/app.js reports the ?site= code after popstate.
+  observeEvent(input$navSite, {
+    code <- input$navSite %||% ""
+    if (valid_site(code)) {
+      if (!identical(code, rv$site)) {
+        session$sendCustomMessage("smtLoadStart",
+                                  list(label = paste0(code, " · loading…")))
+        load_site(code, push = FALSE)
+      }
+    } else if (!is.null(rv$site)) {
+      show_picker(update_url = FALSE)
+    }
+  })
+
+  # "About this site" from a map popup: a facts dialog with its own Explore.
+  observeEvent(input$siteInfo, {
+    code <- input$siteInfo %||% ""
+    if (!valid_site(code)) return(invisible())
+    row <- site_table[site_table$site == code, , drop = FALSE][1L, , drop = FALSE]
+    label <- sprintf("%s · %s", code, row$name)
+    dates <- if (!is.na(row$collectDate_min) && !is.na(row$collectDate_max)) {
+      sprintf("%s to %s", row$collectDate_min, row$collectDate_max)
+    } else "Unavailable"
+    lookup <- function(table, key) {
+      out <- unname(table[key])
+      if (!length(out) || is.na(out)) key else out
+    }
+    facts <- list(
+      "State" = lookup(state_names, row$state),
+      "NEON domain" = row$domain,
+      "Water type" = lookup(TYPE_LAB, row$type),
+      "Field opportunities" = inv_value(row$n_opportunities),
+      "Count-eligible samples" = inv_value(row$n_count_samples),
+      "Collection events" = inv_value(row$n_events),
+      "Exact strata" = inv_value(row$n_strata),
+      "Collection dates" = dates
+    )
+    bio <- site_bio(code)
+    showModal(modalDialog(
+      title = label,
+      easyClose = TRUE,
+      tags$table(
+        class = "table table-sm site-facts",
+        tags$tbody(lapply(names(facts), function(k) {
+          v <- facts[[k]]
+          tags$tr(tags$th(scope = "row", k),
+                  tags$td(if (is.null(v) || !length(v) || is.na(v)) "Unavailable" else v))
+        }))
+      ),
+      if (!is.null(bio)) p(class = "site-facts-bio", bio),
+      footer = tagList(
+        tags$button(
+          type = "button", class = "btn btn-primary picker-explore",
+          `data-site` = code, `data-label` = label, "Explore this site"
+        ),
+        modalButton("Close")
+      )
+    ))
   })
 
   observeEvent(input$invRecents, ignoreNULL = FALSE, {
@@ -231,15 +370,10 @@ server <- function(input, output, session) {
                 " Recently viewed:"),
       lapply(codes, function(code) {
         row <- site_table[site_table$site == code, , drop = FALSE]
-        name <- if (nrow(row)) gsub("'", "", row$name) else code
+        name <- if (nrow(row)) row$name else code
         tags$a(
           href = "#", class = "recent-chip", title = name,
-          onclick = sprintf(
-            paste0("smtLoadStart('%s · loading…');",
-                   "Shiny.setInputValue('recentPick','%s',{priority:'event'});",
-                   "return false;"),
-            name, code
-          ),
+          `data-site` = code, `data-label` = sprintf("%s · %s", code, name),
           code
         )
       })
@@ -261,7 +395,7 @@ server <- function(input, output, session) {
                 " Unknown-order counts remain in the composition denominator; no condition class is inferred."),
         tags$li(tags$b("Keep missing distinct from zero."),
                 paste(
-                  " Only a usable laboratory total reported as zero receives the reported-zero support flag.",
+                  " If a usable laboratory total is reported as zero, it receives the reported-zero support flag.",
                   "That flag can overlap an area- or density-unavailable primary status."
                 ))
       ),
@@ -309,7 +443,7 @@ server <- function(input, output, session) {
       div(
         class = "hero-grid",
         hero(meta$n_opportunities, "field opportunities", "clipboard-data"),
-        hero(meta$n_count_samples, "count-eligible", "123", "terra"),
+        hero(meta$n_count_samples, "count-eligible", "check2-square", "terra"),
         hero(meta$n_density_samples, "density-eligible", "rulers", "pine"),
         hero(meta$n_taxa_recorded, "mixed-rank taxa recorded", "bug-fill", "gold"),
         hero(meta$n_events, "collection events", "calendar3")
@@ -320,24 +454,40 @@ server <- function(input, output, session) {
   output$overviewStatusPlot <- renderPlotly({
     req(rv$opportunities)
     ledger <- inv_status_ledger(rv$opportunities)
-    colors <- c(
-      "#9aa8ac", "#7c8f95", "#8b6e4f", "#8b6b9c", "#d87858",
-      "#d4a13a", "#c97654", "#3f9e6e", "#0e8f9c"
+    # Colour is keyed by record_status, never by row position.
+    colors <- INV_STATUS_META$color[
+      match(ledger$record_status, INV_STATUS_META$record_status)
+    ]
+    width <- session$clientData[["output_overviewStatusPlot_width"]]
+    narrow <- is.numeric(width) && length(width) == 1L && width < 500
+    ledger$card <- pin_card(
+      paste0("status-", ledger$record_status), ledger$label,
+      sprintf("%s field opportunities", vapply(ledger$n, inv_value, character(1))),
+      ledger$meaning
     )
-    ledger$label <- factor(ledger$label, levels = rev(ledger$label))
+    # On phones, wrap long status names so the axis margin stays near 130 px
+    # (plotly's automargin would otherwise widen it to fit one-line labels).
+    labels <- if (narrow) vapply(ledger$label, function(x) {
+      paste(strwrap(x, width = 20L), collapse = "<br>")
+    }, character(1), USE.NAMES = FALSE) else ledger$label
+    ledger$label <- factor(labels, levels = rev(labels))
     plotly::plot_ly(
       ledger, x = ~n, y = ~label, type = "bar", orientation = "h",
       marker = list(color = colors),
-      customdata = ~meaning,
+      text = ~meaning, textposition = "none", customdata = ~card,
       hovertemplate = paste0(
         "%{y}<br><b>%{x}</b> opportunities<br>",
-        "%{customdata}<extra></extra>"
+        "%{text}<extra></extra>"
       )
     ) %>%
-      plotly_theme(legend = FALSE, left = 190L) %>%
+      plotly_theme(legend = FALSE, left = if (narrow) 130L else 190L) %>%
       plotly::layout(
-        xaxis = list(title = "Field opportunities", rangemode = "tozero"),
-        yaxis = list(title = ""), showlegend = FALSE
+        xaxis = if (narrow) list(title = "Opportunities", rangemode = "tozero",
+                                 tickangle = 0, nticks = 4) else
+          list(title = "Field opportunities", rangemode = "tozero"),
+        yaxis = if (narrow) list(title = "", tickfont = list(size = 10)) else
+          list(title = ""),
+        showlegend = FALSE
       )
   })
 
@@ -353,9 +503,15 @@ server <- function(input, output, session) {
       sum
     )
     names(out)[[3L]] <- "n"
-    out$label <- INV_STATUS_META$label[
-      match(out$record_status, INV_STATUS_META$record_status)
-    ]
+    out$label <- factor(
+      INV_STATUS_META$label[match(out$record_status, INV_STATUS_META$record_status)],
+      levels = INV_STATUS_META$label
+    )
+    out$card <- pin_card(
+      paste0("timeline-", out$year, "-", out$record_status),
+      out$year, as.character(out$label),
+      sprintf("%s field opportunities", vapply(out$n, inv_value, character(1)))
+    )
     out
   })
 
@@ -363,8 +519,9 @@ server <- function(input, output, session) {
     timeline <- overview_timeline()
     plotly::plot_ly(
       timeline, x = ~year, y = ~n, color = ~label, type = "bar",
-      colors = c("#0e8f9c", "#3f9e6e", "#d4a13a", "#c97654", "#8b6b9c",
-                 "#8b6e4f", "#7c8f95", "#9aa8ac", "#60757b"),
+      # One colour per status everywhere, matched by label name.
+      colors = stats::setNames(INV_STATUS_META$color, INV_STATUS_META$label),
+      customdata = ~card,
       hovertemplate = "%{x}<br>%{fullData.name}: %{y}<extra></extra>"
     ) %>%
       plotly_theme() %>%
@@ -381,10 +538,13 @@ server <- function(input, output, session) {
     )))))
     div(
       class = "denominator-note compact-note", bs_icon("info-circle"),
-      sprintf(
+      tags$span(if (missing_date > 0L) sprintf(
         "%s opportunities are shown. %s have no usable collection date and remain in a separate category.",
         inv_value(nrow(rv$opportunities)), inv_value(missing_date)
-      )
+      ) else sprintf(
+        "All %s opportunities are shown; every one has a usable collection date.",
+        inv_value(nrow(rv$opportunities))
+      ))
     )
   })
 
@@ -413,7 +573,7 @@ server <- function(input, output, session) {
         inv_value(rv$meta$n_unstratifiable)
       ))),
       tags$li(HTML(sprintf(
-        "The record contains <b>%s distinct taxa</b> across retained identification ranks: %s.",
+        "The record contains <b>%s taxa recorded</b> at mixed identification ranks; a family can appear beside its own genera. Ranks present: %s.",
         inv_value(rv$meta$n_taxa_recorded), htmltools::htmlEscape(rank_text)
       ))),
       tags$li(paste(
@@ -424,12 +584,28 @@ server <- function(input, output, session) {
   })
 
   # ---- exact-stratum selectors ------------------------------------------
+  # Each selector opens on the choice whose water type + habitat + sampler
+  # family was sampled at the most events (ties alphabetical), so a site opens
+  # on its best-supported series: SYCA used to open on pool + core, 3 events,
+  # beside riffle + surber with 15.
+  richest_choice <- function(part, column) {
+    if (is.null(part) || !nrow(part)) return(NULL)
+    family <- paste(part$aquaticSiteType, part$habitatType, part$samplerType,
+                    sep = "\x1f")
+    events <- tapply(as.character(part$eventID), family,
+                     function(x) length(unique(x)))
+    value <- as.character(part[[column]])[match(names(events), family)]
+    best <- tapply(as.numeric(events), value, max)
+    choices <- sort(names(best))
+    choices[[which.max(best[choices])]]
+  }
+
   observeEvent(rv$strata, {
     strata <- rv$strata
     if (is.null(strata) || !nrow(strata)) return()
     choices <- sort(unique(as.character(strata$aquaticSiteType)))
     updateSelectInput(session, "stratumAquaticType", choices = choices,
-                      selected = choices[[1L]])
+                      selected = richest_choice(strata, "aquaticSiteType"))
     updateSelectizeInput(
       session, "taxonStratum", choices = inv_stratum_choices(strata),
       selected = as.character(strata$stratum_key[[1L]]), server = TRUE
@@ -442,7 +618,7 @@ server <- function(input, output, session) {
     part <- strata[strata$aquaticSiteType == input$stratumAquaticType, , drop = FALSE]
     choices <- sort(unique(as.character(part$habitatType)))
     updateSelectInput(session, "stratumHabitat", choices = choices,
-                      selected = if (length(choices)) choices[[1L]] else NULL)
+                      selected = richest_choice(part, "habitatType"))
   }, ignoreInit = TRUE)
 
   observeEvent(list(rv$strata, input$stratumAquaticType, input$stratumHabitat), {
@@ -455,8 +631,83 @@ server <- function(input, output, session) {
     ]
     choices <- sort(unique(as.character(part$samplerType)))
     updateSelectInput(session, "stratumSampler", choices = choices,
-                      selected = if (length(choices)) choices[[1L]] else NULL)
+                      selected = richest_choice(part, "samplerType"))
   }, ignoreInit = TRUE)
+
+  # NEON field dataQF per exact stratum, computed at runtime from the retained
+  # field QC layer. Display only: a flag never removes a sample. Rows join on the
+  # field-row identity, because sampleID is blank on most uncollected rows;
+  # samplerType stays out of the key since the ledger says "(not recorded)" where
+  # the verbatim layer is blank. "legacyData" (early paper forms) is a
+  # record-keeping note: shown in the hover, never marked. The other values
+  # describe the collection itself. A chart point counts flags only among the
+  # samples behind that point (its own denominator).
+  field_row_key <- function(d) {
+    cols <- c("siteID", "eventID", "namedLocation", "sampleID", "sampleCode",
+              "sampleNumber", "collectDate", "habitatType")
+    do.call(paste, c(lapply(cols, function(k) {
+      v <- d[[k]]
+      if (is.null(v)) v <- rep(NA, nrow(d))
+      ifelse(is.na(v), "<NA>", as.character(v))
+    }), sep = "\x1f"))
+  }
+  stratum_field_flags <- reactive({
+    req(rv$bundle, rv$opportunities)
+    opportunities <- rv$opportunities
+    field <- rv$bundle$qc$source_quality$field
+    qf <- rep(NA_character_, nrow(opportunities))
+    if (is.data.frame(field) && "dataQF" %in% names(field) && nrow(field)) {
+      at <- match(field_row_key(opportunities), field_row_key(field))
+      qf <- trimws(as.character(field$dataQF[at]))
+      qf[!is.na(qf) & !nzchar(qf)] <- NA_character_
+    }
+    legacy <- !is.na(qf) & qf == "legacyData"
+    marked <- !is.na(qf) & !legacy
+    density <- opportunities$density_eligible %in% TRUE
+    total <- num(opportunities$total_estimated_count)
+    composition <- opportunities$count_eligible %in% TRUE & is.finite(total) &
+      total > 0
+    key <- as.character(opportunities$stratum_key)
+    keys <- sort(unique(key[!is.na(key)]))
+    if (!length(keys)) return(NULL)
+    by_key <- split(seq_along(key), factor(key, levels = keys))
+    values_of <- function(rows) {
+      v <- sort(unique(qf[rows]))
+      if (length(v)) paste(v, collapse = "; ") else ""
+    }
+    count_of <- function(flag, eligible) {
+      vapply(by_key, function(i) sum(flag[i] & eligible[i]), integer(1))
+    }
+    values_for <- function(flag, eligible) {
+      vapply(by_key, function(i) values_of(i[flag[i] & eligible[i]]), character(1))
+    }
+    any_row <- rep(TRUE, length(key))
+    data.frame(
+      stratum_key = keys,
+      n_field_flagged = count_of(!is.na(qf), any_row),
+      field_dataQF_values = values_for(!is.na(qf), any_row),
+      density_flag_n = count_of(marked, density),
+      density_flag_values = values_for(marked, density),
+      density_legacy_n = count_of(legacy, density),
+      composition_flag_n = count_of(marked, composition),
+      composition_flag_values = values_for(marked, composition),
+      composition_legacy_n = count_of(legacy, composition),
+      stringsAsFactors = FALSE, row.names = NULL
+    )
+  })
+
+  # Hover and pin-card lines for NEON field flags at one chart's points.
+  field_flag_lines <- function(flag_n, flag_values, legacy_n, denominator) {
+    list(
+      marked = ifelse(flag_n > 0L, sprintf(paste0(
+        "NEON field flag on %d of %d samples in this point: \u201c%s\u201d. ",
+        "Flagged samples are still included."), flag_n, denominator, flag_values), ""),
+      legacy = ifelse(legacy_n > 0L, sprintf(paste0(
+        "NEON record note on %d of %d samples: \u201clegacyData\u201d (entered on ",
+        "early paper forms with fewer automatic checks; no specific problem is ",
+        "reported)."), legacy_n, denominator), "")
+    )
+  }
 
   selected_strata <- reactive({
     req(rv$strata, input$stratumAquaticType, input$stratumHabitat,
@@ -466,6 +717,23 @@ server <- function(input, output, session) {
         rv$strata$habitatType == input$stratumHabitat &
         rv$strata$samplerType == input$stratumSampler, , drop = FALSE
     ]
+    flags <- stratum_field_flags()
+    flag_row <- if (is.null(flags)) rep(NA_integer_, nrow(out)) else
+      match(as.character(out$stratum_key), flags$stratum_key)
+    take <- function(column, empty) {
+      if (is.null(flags)) return(rep(empty, nrow(out)))
+      v <- flags[[column]][flag_row]
+      v[is.na(flag_row)] <- empty
+      v
+    }
+    for (column in c("n_field_flagged", "density_flag_n", "density_legacy_n",
+                     "composition_flag_n", "composition_legacy_n")) {
+      out[[column]] <- as.integer(take(column, 0L))
+    }
+    for (column in c("field_dataQF_values", "density_flag_values",
+                     "composition_flag_values")) {
+      out[[column]] <- as.character(take(column, ""))
+    }
     out$plot_date <- suppressWarnings(as.Date(out$collectDate_min))
     out[order(out$plot_date, out$eventID), , drop = FALSE]
   })
@@ -499,20 +767,49 @@ server <- function(input, output, session) {
       "No density-eligible event strata for this water type, habitat, and sampler."
     ))
     data <- strata[keep, , drop = FALSE]
-    data$hover <- sprintf(
-      paste0("%s<br>%s · %s · %s<br>",
-             "mean %.1f /m² · n density = %d<br>",
-             "n count = %d · n opportunities = %d"),
-      data$eventID, data$aquaticSiteType, data$habitatType, data$samplerType,
-      data$mean_sample_density_m2, data$n_density_samples,
-      data$n_count_samples, data$n_opportunities
+    n_density <- as.integer(num(data$n_density_samples))
+    small_n <- !is.na(n_density) & n_density < 3L
+    flagged <- data$density_flag_n > 0L
+    flag_lines <- field_flag_lines(data$density_flag_n, data$density_flag_values,
+                                   data$density_legacy_n, n_density)
+    flag_text <- flag_lines$marked
+    legacy_text <- flag_lines$legacy
+    small_text <- ifelse(n_density %in% 1L, "one sample, no error bar",
+                         ifelse(n_density %in% 2L,
+                                "two samples, the error bar is unreliable", ""))
+    data$hover <- paste0(
+      sprintf(
+        paste0("%s<br>%s · %s · %s<br>",
+               "mean %.1f /m² · n density = %d<br>",
+               "n count = %d · n opportunities = %d"),
+        data$eventID, data$aquaticSiteType, data$habitatType, data$samplerType,
+        data$mean_sample_density_m2, data$n_density_samples,
+        data$n_count_samples, data$n_opportunities
+      ),
+      ifelse(nzchar(small_text), paste0("<br>", small_text), ""),
+      ifelse(nzchar(flag_text), paste0("<br>", htmltools::htmlEscape(flag_text)), ""),
+      ifelse(nzchar(legacy_text), paste0("<br>", htmltools::htmlEscape(legacy_text)), "")
+    )
+    se <- num(data$se_sample_density_m2)
+    mean_density <- num(data$mean_sample_density_m2)
+    data$card <- pin_card(
+      paste0("density-", data$stratum_key), data$eventID,
+      paste0("Date ", format(data$plot_date, "%Y-%m-%d")),
+      ifelse(is.finite(se),
+             sprintf("Mean density %.1f /m² (SE %.1f)", mean_density, se),
+             sprintf("Mean density %.1f /m²", mean_density)),
+      sprintf("n density = %d", n_density), small_text, flag_text, legacy_text
     )
     plotly::plot_ly(
       data, x = ~plot_date, y = ~mean_sample_density_m2,
       type = "scatter", mode = "lines+markers", text = ~hover,
+      customdata = ~card,
       hovertemplate = "%{text}<extra></extra>",
       line = list(color = DDL$teal, width = 2),
-      marker = list(color = DDL$teal, size = 9),
+      marker = list(color = ifelse(small_n, "#94a7ad", DDL$teal),
+                    symbol = ifelse(flagged, "diamond", "circle"),
+                    size = ifelse(flagged, 12, 9),
+                    line = list(color = "#ffffff", width = 1)),
       error_y = list(
         type = "data", array = num(data$se_sample_density_m2),
         visible = TRUE, color = DDL$muted, thickness = 1.2
@@ -536,24 +833,54 @@ server <- function(input, output, session) {
       "No positive-total composition samples for this method family."
     ))
     data <- strata[keep, , drop = FALSE]
+    n_composition <- as.integer(num(data$n_composition_samples))
+    flagged <- data$composition_flag_n > 0L
+    flag_lines <- field_flag_lines(data$composition_flag_n,
+                                   data$composition_flag_values,
+                                   data$composition_legacy_n, n_composition)
+    flag_text <- flag_lines$marked
+    legacy_text <- flag_lines$legacy
+    n_label <- sprintf("composition n = %d", n_composition)
+    data$ept_hover <- paste0(
+      n_label,
+      ifelse(nzchar(flag_text), paste0("<br>", htmltools::htmlEscape(flag_text)), ""),
+      ifelse(nzchar(legacy_text), paste0("<br>", htmltools::htmlEscape(legacy_text)), "")
+    )
+    data$order_hover <- n_label
+    ept <- num(data$mean_sample_pct_ept_of_all_estimated_count)
+    ordered <- num(data$mean_sample_pct_order_classified_estimated_count)
+    data$card <- pin_card(
+      paste0("composition-", data$stratum_key), data$eventID,
+      paste0("Date ", format(data$plot_date, "%Y-%m-%d")),
+      ifelse(is.finite(ept), sprintf("EPT share %.1f%%", ept),
+             "EPT share unavailable"),
+      ifelse(is.finite(ordered), sprintf("Assigned to an order %.1f%%", ordered),
+             "Assigned to an order: unavailable"),
+      n_label, flag_text, legacy_text
+    )
     plotly::plot_ly(data, x = ~plot_date) %>%
-      plotly::add_lines(
+      plotly::add_trace(
         y = ~mean_sample_pct_ept_of_all_estimated_count,
+        type = "scatter", mode = "lines+markers",
         name = "EPT share", line = list(color = DDL$teal, width = 2.5),
-        customdata = ~n_composition_samples,
+        marker = list(color = DDL$teal,
+                      symbol = ifelse(flagged, "diamond", "circle"),
+                      size = ifelse(flagged, 11, 7),
+                      line = list(color = "#ffffff", width = 1)),
+        text = ~ept_hover, customdata = ~card,
         hovertemplate = paste0(
           "%{x|%Y-%m-%d}<br>EPT share %{y:.1f}%<br>",
-          "composition n = %{customdata}<extra></extra>"
+          "%{text}<extra></extra>"
         )
       ) %>%
       plotly::add_lines(
         y = ~mean_sample_pct_order_classified_estimated_count,
-        name = "Order classified", line = list(color = DDL$gold, width = 2,
-                                                 dash = "dot"),
-        customdata = ~n_composition_samples,
+        name = "Assigned to an order", line = list(color = DDL$gold, width = 2,
+                                                     dash = "dot"),
+        text = ~order_hover, customdata = ~card,
         hovertemplate = paste0(
-          "%{x|%Y-%m-%d}<br>order classified %{y:.1f}%<br>",
-          "composition n = %{customdata}<extra></extra>"
+          "%{x|%Y-%m-%d}<br>assigned to an order %{y:.1f}%<br>",
+          "%{text}<extra></extra>"
         )
       ) %>%
       plotly_theme() %>%
@@ -573,7 +900,8 @@ server <- function(input, output, session) {
       "mean_sample_density_m2", "se_sample_density_m2",
       "mean_sample_taxa_observed", "mean_sample_ept_taxa_observed",
       "mean_sample_pct_ept_of_all_estimated_count",
-      "mean_sample_pct_order_classified_estimated_count"
+      "mean_sample_pct_order_classified_estimated_count",
+      "n_field_flagged", "field_dataQF_values"
     )
     data[, keep, drop = FALSE]
   })
@@ -594,22 +922,23 @@ server <- function(input, output, session) {
   output$taxonDenominators <- renderUI({
     taxa <- selected_taxa()
     stratum <- rv$strata[rv$strata$stratum_key == input$taxonStratum, , drop = FALSE]
-    if (!nrow(stratum)) return(div(class = "denominator-note", "Stratum unavailable."))
+    if (!nrow(stratum)) return(div(class = "denominator-note",
+                                   tags$span("Stratum unavailable.")))
     order_support <- stratum$mean_sample_pct_order_classified_estimated_count[[1L]]
     div(
       class = "denominator-note taxon-boundary", bs_icon("info-circle-fill"),
-      HTML(sprintf(
+      tags$span(HTML(sprintf(
         paste0(
           "<b>%s</b> taxon rows · support denominator <b>%s count-eligible samples</b> · ",
           "density denominator <b>%s samples with usable area</b> · ",
-          "mean order-classified composition <b>%s</b>. ",
+          "mean share assigned to an order <b>%s</b>. ",
           "A missing taxonomy record is unknown; it is never zero-filled."
         ),
         inv_value(nrow(taxa)), inv_value(stratum$n_count_samples[[1L]]),
         inv_value(stratum$n_density_samples[[1L]]),
         if (is.finite(num(order_support))) inv_value(order_support, 1L, "%") else
           "Unavailable"
-      ))
+      )))
     )
   })
 
@@ -618,48 +947,99 @@ server <- function(input, output, session) {
     head(taxa, n)
   }
 
+  # The taxon bar charts show the top 24 names on a desktop-width card and the
+  # top 12, with wrapped names, on a phone, where 24 one-line names left the
+  # bars about 60 px wide. Every shown name gets its own tick label.
+  taxon_chart_shape <- function(output_id) {
+    width <- session$clientData[[paste0("output_", output_id, "_width")]]
+    narrow <- is.numeric(width) && length(width) == 1L && width > 0 && width < 500
+    list(narrow = narrow, n = if (narrow) 12L else 24L)
+  }
+  taxon_axis_labels <- function(labels, narrow) {
+    if (!narrow) return(labels)
+    vapply(labels, function(x) paste(strwrap(x, width = 18L), collapse = "<br>"),
+           character(1), USE.NAMES = FALSE)
+  }
+
+  # Say so, in the chart and so in its PNG, when it hides part of the list.
+  # The note is the chart title, left-aligned to the whole chart, so a phone
+  # shows all of it instead of the slice above the narrow plot area.
+  taxon_chart_layout <- function(p, n_total, n_shown, narrow, x_axis) {
+    truncated <- n_total > n_shown
+    note <- if (!truncated) "" else if (narrow) sprintf(
+      "Showing %d of %s taxa.<br>The table below lists all of them.",
+      n_shown, inv_value(n_total)
+    ) else sprintf("Showing %d of %s taxa. The table below lists all of them.",
+                   n_shown, inv_value(n_total))
+    if (narrow) x_axis$title <- list(text = x_axis$title, font = list(size = 11))
+    plotly::layout(
+      p,
+      title = list(
+        text = note, x = 0, xref = "container", xanchor = "left", pad = list(l = 8),
+        font = list(size = 12, color = if (is_dark()) "#8db4ba" else DDL$muted)
+      ),
+      margin = list(l = if (narrow) 96L else 220L, r = if (narrow) 14L else 30L,
+                    t = if (!truncated) 30L else if (narrow) 56L else 42L,
+                    b = if (narrow) 84L else 64L),
+      xaxis = modifyList(x_axis, list(tickangle = 0, nticks = if (narrow) 4L else NULL)),
+      yaxis = list(title = "", tickmode = "linear", dtick = 1, automargin = TRUE,
+                   tickfont = list(size = if (narrow) 10 else 12)),
+      showlegend = FALSE
+    )
+  }
+
   output$taxonSupportPlot <- renderPlotly({
-    taxa <- top_taxa(selected_taxa())
+    shape <- taxon_chart_shape("taxonSupportPlot")
+    n_total <- nrow(selected_taxa())
+    taxa <- top_taxa(selected_taxa(), shape$n)
     if (!nrow(taxa)) return(note_plot("No positive taxon records in this stratum."))
-    taxa$taxon_label <- factor(taxa$taxon_label, levels = rev(taxa$taxon_label))
+    taxa$hover_label <- taxa$taxon_label
+    axis_labels <- taxon_axis_labels(taxa$taxon_label, shape$narrow)
+    taxa$taxon_label <- factor(axis_labels, levels = rev(axis_labels))
     color <- ifelse(inv_true(taxa$is_ept), DDL$teal, "#94a7ad")
     plotly::plot_ly(
       taxa, x = ~support_pct, y = ~taxon_label, type = "bar", orientation = "h",
       marker = list(color = color), customdata = ~n_count_eligible_samples,
+      text = ~hover_label, textposition = "none",
       hovertemplate = paste0(
-        "%{y}<br>support %{x:.1f}%<br>",
+        "%{text}<br>support %{x:.1f}%<br>",
         "count-eligible denominator = %{customdata}<extra></extra>"
       )
     ) %>%
       plotly_theme(legend = FALSE, left = 220L) %>%
-      plotly::layout(
-        xaxis = list(title = "Samples with positive count / count-eligible samples",
-                     ticksuffix = "%", range = c(0, 100)),
-        yaxis = list(title = ""), showlegend = FALSE
-      )
+      taxon_chart_layout(n_total, nrow(taxa), shape$narrow, list(
+        title = if (shape$narrow)
+          "Samples with positive count /<br>count-eligible samples" else
+          "Samples with positive count / count-eligible samples",
+        ticksuffix = "%", range = c(0, 100)
+      ))
   })
 
   output$taxonCountPlot <- renderPlotly({
+    shape <- taxon_chart_shape("taxonCountPlot")
     taxa <- selected_taxa()
     if (!nrow(taxa)) return(note_plot("No positive taxon records in this stratum."))
+    n_total <- nrow(taxa)
     taxa <- taxa[order(-num(taxa$total_estimated_count)), , drop = FALSE]
-    taxa <- head(taxa, 24L)
-    taxa$taxon_label <- factor(taxa$taxon_label, levels = rev(taxa$taxon_label))
+    taxa <- head(taxa, shape$n)
+    taxa$hover_label <- taxa$taxon_label
+    axis_labels <- taxon_axis_labels(taxa$taxon_label, shape$narrow)
+    taxa$taxon_label <- factor(axis_labels, levels = rev(axis_labels))
     plotly::plot_ly(
       taxa, x = ~total_estimated_count, y = ~taxon_label,
       type = "bar", orientation = "h", marker = list(color = DDL$gold),
       customdata = ~n_count_eligible_samples,
+      text = ~hover_label, textposition = "none",
       hovertemplate = paste0(
-        "%{y}<br>expanded count sum %{x:,.1f}<br>",
+        "%{text}<br>expanded count sum %{x:,.1f}<br>",
         "count-eligible denominator = %{customdata}<br>",
         "collection record, not a population count<extra></extra>"
       )
     ) %>%
       plotly_theme(legend = FALSE, left = 220L) %>%
-      plotly::layout(
-        xaxis = list(title = "Expanded laboratory count sum", rangemode = "tozero"),
-        yaxis = list(title = ""), showlegend = FALSE
-      )
+      taxon_chart_layout(n_total, nrow(taxa), shape$narrow, list(
+        title = "Expanded laboratory count sum", rangemode = "tozero"
+      ))
   })
 
   taxa_display <- reactive({
@@ -689,6 +1069,16 @@ server <- function(input, output, session) {
     if (!y %in% names(inv_comparison_choices)) y <- "n_count_samples"
     data <- SITE_INDEX
     data$name <- site_name_vec(data$site)
+    # Colour by the water type NEON recorded. The index lists every value seen,
+    # so a site with one untyped field row reads "(not recorded) | stream";
+    # that level had no colour and SYCA and TOOK were drawn transparent. The
+    # table and CSV keep the index value as it is.
+    recorded <- lapply(strsplit(as.character(data$aquaticSiteType), " | ", fixed = TRUE),
+                       function(x) setdiff(trimws(x), c("(not recorded)", "")))
+    type <- vapply(recorded, function(x) if (length(x) == 1L) x else NA_character_,
+                   character(1))
+    data$type_label <- ifelse(!is.na(type) & type %in% names(TYPE_LAB),
+                              unname(TYPE_LAB[type]), "Not recorded")
     data$x_value <- num(data[[x]])
     data$y_value <- num(data[[y]])
     attr(data, "x_key") <- x
@@ -698,13 +1088,20 @@ server <- function(input, output, session) {
 
   output$networkBoundary <- renderUI({
     data <- network_data()
+    keys <- c(attr(data, "x_key"), attr(data, "y_key"))
     div(
       class = "denominator-note compact-note", bs_icon("shield-check"),
-      sprintf(
-        "%s versus %s. These are effort/record counts; position does not imply ecological condition.",
-        inv_comparison_label(attr(data, "x_key")),
-        inv_comparison_label(attr(data, "y_key"))
-      )
+      tags$span(paste0(
+        sprintf(
+          "%s versus %s. These are sampling-effort and record counts. A site's position does not show its ecological condition.",
+          inv_comparison_label(keys[[1L]]), inv_comparison_label(keys[[2L]])
+        ),
+        if ("n_taxa_recorded" %in% keys) paste(
+          "", "Taxa recorded pools all years, habitats, and samplers, mixes",
+          "identification levels, and is not adjusted for how much each site",
+          "was sampled, so it is not a richness comparison between sites."
+        ) else ""
+      ))
     )
   })
 
@@ -714,9 +1111,13 @@ server <- function(input, output, session) {
     y_key <- attr(data, "y_key")
     sizes <- 10 + 14 * sqrt(pmax(0, data$n_opportunities) /
                             max(1, data$n_opportunities, na.rm = TRUE))
+    type_colors <- c(stats::setNames(unname(TYPE_COL), unname(TYPE_LAB[names(TYPE_COL)])),
+                     "Not recorded" = "#94a7ad")
+    data$type_label <- factor(data$type_label,
+                              levels = intersect(names(type_colors), data$type_label))
     plotly::plot_ly(
       data, x = ~x_value, y = ~y_value, type = "scatter", mode = "markers",
-      color = ~aquaticSiteType, colors = TYPE_COL,
+      color = ~type_label, colors = type_colors,
       marker = list(size = sizes, opacity = 0.82,
                     line = list(color = "#ffffff", width = 1)),
       text = ~paste0(
@@ -778,19 +1179,17 @@ server <- function(input, output, session) {
     ))
     div(
       class = "denominator-note compact-note", bs_icon("info-circle"),
-      sprintf(
+      tags$span(sprintf(
         "%s exact-stratum records across %s sites. Support denominators stay attached to each row; rows are not combined into a site ranking.",
         inv_value(nrow(rows)), inv_value(length(unique(rows$siteID)))
-      )
+      ))
     )
   })
 
   output$networkTaxonTable <- DT::renderDT({
+    # No taxon chosen, or none indexed: the note above says so.
     rows <- network_taxon()
-    if (is.null(rows) || !nrow(rows)) return(dt(data.frame(
-      Note = "Choose a taxon to inspect exact-stratum records.",
-      stringsAsFactors = FALSE
-    )))
+    req(rows, nrow(rows) > 0L)
     keep <- c(
       "siteID", "site_name", "eventID", "aquaticSiteType", "habitatType",
       "samplerType", "scientificName", "taxonRank", "order",
@@ -804,7 +1203,7 @@ server <- function(input, output, session) {
     req(rv$opportunities)
     ledger <- inv_status_ledger(rv$opportunities)
     dt(ledger[c("label", "n", "meaning", "count_denominator",
-                "density_denominator")], page_length = 9L)
+                "density_denominator")], page_length = 10L, search = TRUE)
   })
 
   output$qcReconciliation <- renderUI({
@@ -885,13 +1284,13 @@ server <- function(input, output, session) {
     issue_count <- if (is.data.frame(issues)) nrow(issues) else 0L
     div(
       class = "denominator-note", bs_icon("flag"),
-      HTML(sprintf(
+      tags$span(HTML(sprintf(
         paste0(
           "The source-quality inventory contains <b>%s</b> entries and the contextual issue log contains <b>%s</b> rows. ",
-          "Field/per-sample <code>dataQF</code>, sorting checks, PDE/PTD, and taxonomy <code>qcChecked</code> are evidence for review—not automatic exclusion rules."
+          "Field/per-sample <code>dataQF</code>, sorting checks, PDE/PTD, and taxonomy <code>qcChecked</code> are evidence to review, not rules that remove rows."
         ),
         inv_value(source_count), inv_value(issue_count)
-      ))
+      )))
     )
   })
 
@@ -904,12 +1303,156 @@ server <- function(input, output, session) {
       ),
       stringsAsFactors = FALSE
     )))
-    dt(rows, page_length = 12L)
+    # NEON's pseudonymous technician hash stays in the bundle and contract; it
+    # is only left out of this on-screen table.
+    if (identical(input$qcLayer %||% "field", "per_sample")) {
+      rows <- rows[, setdiff(names(rows), "qcSortedBy"), drop = FALSE]
+    }
+    dt(rows, page_length = 12L, search = TRUE)
   })
+
+  # ---- processing-status flags (display, retain, explain) ----------------
+  # Each chip is one primary status at this site. Selecting a chip lists and
+  # downloads those field rows; no flag ever removes a row from any view.
+  qc_status_pick <- reactiveVal(NULL)
+  observeEvent(rv$site, qc_status_pick(NULL), ignoreNULL = FALSE)
+  observeEvent(input$qcStatusPick, {
+    pick <- as.character(input$qcStatusPick)
+    if (length(pick) != 1L || !pick %in% INV_RECORD_STATUS_LEVELS) return()
+    qc_status_pick(if (identical(qc_status_pick(), pick)) NULL else pick)
+  })
+
+  output$qcFlagChips <- renderUI({
+    req(rv$opportunities)
+    ledger <- inv_status_ledger(rv$opportunities)
+    ledger$n[is.na(ledger$n)] <- 0L
+    review <- ledger[!ledger$record_status %in%
+                       c("quantified_community", "reported_zero_count"), ]
+    if (!any(review$n > 0L)) {
+      return(div(
+        class = "qc-flag qc-flag-ok", role = "status", bs_icon("shield-check"),
+        tags$span("No processing-status flags at this site: every field row has usable counts.")
+      ))
+    }
+    chips <- ledger[ledger$n > 0L &
+                      ledger$record_status != "quantified_community", ]
+    selected <- qc_status_pick()
+    div(
+      class = "qc-flag-row", role = "group",
+      `aria-label` = "Processing-status flags",
+      lapply(seq_len(nrow(chips)), function(i) {
+        status <- chips$record_status[[i]]
+        on <- identical(selected, status)
+        tags$button(
+          type = "button",
+          class = paste0("qc-flag qc-flag-", chips$qc_level[[i]],
+                         " qc-flag-click", if (on) " is-selected" else ""),
+          `data-status` = status,
+          `aria-pressed` = if (on) "true" else "false",
+          title = if (identical(status, "unstratifiable")) {
+            "Mostly samples that could not be collected (no sampler was recorded)."
+          } else chips$meaning[[i]],
+          tags$span(class = "qcf-title", chips$label[[i]]),
+          tags$span(class = "qcf-n", inv_value(chips$n[[i]]))
+        )
+      })
+    )
+  })
+
+  qc_status_rows <- reactive({
+    req(rv$opportunities)
+    status <- qc_status_pick()
+    if (is.null(status)) return(NULL)
+    rows <- inv_opportunity_export(rv$opportunities)
+    rows[as.character(rows$record_status) %in% status, , drop = FALSE]
+  })
+
+  output$qcStatusNote <- renderUI({
+    status <- qc_status_pick()
+    if (is.null(status)) {
+      req(rv$opportunities)
+      # Same test as the chips: no review status at this site, no chips, no hint.
+      ledger <- inv_status_ledger(rv$opportunities)
+      n <- ledger$n
+      n[is.na(n)] <- 0L
+      review <- !ledger$record_status %in%
+        c("quantified_community", "reported_zero_count")
+      if (!any(n[review] > 0L)) return(NULL)
+      return(div(
+        class = "search-empty", bs_icon("info-circle"),
+        " Select a flag above to list its field rows here and download them."
+      ))
+    }
+    meta <- INV_STATUS_META[INV_STATUS_META$record_status == status, ]
+    rows <- qc_status_rows()
+    div(
+      class = "denominator-note compact-note", bs_icon("info-circle"),
+      tags$span(sprintf(
+        "%s: %s field rows. %s They stay in the ledger and in every download; a flag never removes a row.",
+        meta$label, inv_value(if (is.null(rows)) 0L else nrow(rows)),
+        meta$meaning
+      ))
+    )
+  })
+
+  output$qcStatusTable <- DT::renderDT({
+    # Nothing selected: the note above says what to do; no placeholder table.
+    rows <- qc_status_rows()
+    req(rows)
+    dt(rows, page_length = 10L, search = TRUE)
+  })
+
+  output$qcStatusCsv <- downloadHandler(
+    filename = function() inv_safe_filename(
+      rv$site %||% "site", paste0("status-", qc_status_pick() %||% "none")
+    ),
+    content = function(file) {
+      rows <- qc_status_rows()
+      if (is.null(rows)) rows <- inv_opportunity_export(rv$opportunities)[0, ]
+      write.csv(rows, file, row.names = FALSE, na = "")
+    }
+  )
+  # The per-status download appears once a flag is picked; before that it
+  # would be a header-only CSV. Hidden rather than disabled: Shiny's download
+  # binding drops the "disabled" class, so a disabled link still looked live.
+  observe(shinyjs::toggle("qcStatusCsv", condition = !is.null(qc_status_pick())))
+
+  # Every opportunity that is not a quantified community or that carries any
+  # overlapping support flag, with its review tier attached.
+  qc_report_rows <- reactive({
+    req(rv$opportunities)
+    rows <- inv_opportunity_export(rv$opportunities)
+    flag_columns <- intersect(c(
+      "processing_unknown", "taxonomy_count_unavailable", "count_issue",
+      "density_issue", "reported_zero_count",
+      "displayed_zero_percent_authoritative_estimate"
+    ), names(rows))
+    flag_hit <- rep(FALSE, nrow(rows))
+    for (column in flag_columns) {
+      value <- rows[[column]]
+      hit <- if (is.logical(value)) value %in% TRUE else
+        !is.na(value) & nzchar(trimws(as.character(value))) &
+          !toupper(trimws(as.character(value))) %in% c("FALSE", "0")
+      flag_hit <- flag_hit | hit
+    }
+    status <- as.character(rows$record_status)
+    out <- rows[status != "quantified_community" | flag_hit, , drop = FALSE]
+    out$qc_level <- INV_STATUS_META$qc_level[
+      match(as.character(out$record_status), INV_STATUS_META$record_status)
+    ]
+    out
+  })
+
+  output$qcReportCsv <- downloadHandler(
+    filename = function() inv_safe_filename(rv$site %||% "site", "qc-report"),
+    content = function(file) write.csv(qc_report_rows(), file,
+                                       row.names = FALSE, na = "")
+  )
 
   output$opportunityTable <- DT::renderDT({
     req(rv$opportunities)
-    dt(inv_opportunity_export(rv$opportunities), page_length = 15L)
+    dt(inv_opportunity_export(rv$opportunities), page_length = 15L,
+       search = TRUE)
   })
 
   output$metricContractTable <- DT::renderDT({
@@ -942,21 +1485,29 @@ server <- function(input, output, session) {
     }
     sizes <- 8 + 14 * sqrt(pmax(0, num(site_table$n_opportunities)) /
                            max(1, num(site_table$n_opportunities), na.rm = TRUE))
+    # Popup HTML is a raw string, so every interpolated value is escaped here.
+    # The buttons carry data-* only; the delegated listener in www/app.js acts.
+    esc <- function(x) htmltools::htmlEscape(as.character(x %||% ""), attribute = TRUE)
     popup <- vapply(seq_len(nrow(site_table)), function(i) {
       row <- site_table[i, , drop = FALSE]
+      type_lab <- unname(TYPE_LAB[row$type])
+      if (!length(type_lab) || is.na(type_lab)) type_lab <- row$type
       sprintf(
         paste0(
           "<div class='picker-popup'><b>%s · %s</b><br>",
           "%s · NEON %s · %s<br>",
           "<b>%s</b> field opportunities · <b>%s</b> count-eligible<br>",
-          "<b>%s</b> events · <b>%s</b> exact strata<br>",
-          "<button class='btn btn-sm btn-primary' onclick=\"smtLoadStart('%s · loading…');",
-          "Shiny.setInputValue('siteExplore','%s',{priority:'event'});\">Explore</button></div>"
+          "<b>%s</b> events · <b>%s</b> exact strata",
+          "<div class='picker-popup-actions'>",
+          "<button type='button' class='btn btn-primary picker-explore' ",
+          "data-site='%s' data-label='%s'>Explore this site</button>",
+          "<button type='button' class='btn btn-outline-secondary picker-about' ",
+          "data-site='%s'>About this site</button></div></div>"
         ),
-        row$site, row$name, TYPE_LAB[row$type] %||% row$type, row$domain,
-        row$state, inv_value(row$n_opportunities), inv_value(row$n_count_samples),
+        esc(row$site), esc(row$name), esc(type_lab), esc(row$domain),
+        esc(row$state), inv_value(row$n_opportunities), inv_value(row$n_count_samples),
         inv_value(row$n_events), inv_value(row$n_strata),
-        gsub("'", "", row$name), row$site
+        esc(row$site), esc(sprintf("%s · %s", row$site, row$name)), esc(row$site)
       )
     }, character(1))
     leaflet::leaflet(site_table) %>%
@@ -966,6 +1517,12 @@ server <- function(input, output, session) {
         color = ~type_col(type), fillColor = ~type_col(type),
         fillOpacity = 0.75, weight = 2, opacity = 0.95,
         popup = popup, label = ~paste(site, name),
+        # keepInView must stay FALSE: TRUE fights the cluster layer and loops
+        # the pan forever (a blank map in sibling apps).
+        popupOptions = leaflet::popupOptions(
+          maxWidth = 300, minWidth = 230, autoPan = TRUE, keepInView = FALSE,
+          closeOnClick = FALSE
+        ),
         clusterOptions = leaflet::markerClusterOptions(
           showCoverageOnHover = FALSE, maxClusterRadius = 38
         )
@@ -1002,13 +1559,25 @@ server <- function(input, output, session) {
   output$aboutPanel <- renderUI({
     source <- if (!is.null(rv$bundle)) rv$bundle$provenance$source else
       SEARCH_INDEX$source %||% list()
+    esc <- function(x) htmltools::htmlEscape(as.character(x))
+    field <- function(x) {
+      if (is.null(x) || !length(x) || is.na(x[[1L]]) || !nzchar(x[[1L]])) NULL
+      else as.character(x[[1L]])
+    }
+    release <- field(source$release) %||% NEON_RELEASE
+    doi <- field(source$doi) %||% NEON_DOI
+    doi_url <- field(source$doi_url) %||% paste0("https://doi.org/", doi)
+    fetched <- field(source$fetched_at_utc)
     div(
       class = "about-wrap field-first-about",
       h3("My Little Inverts"),
       p(paste(
-        "An unofficial field-first explorer for NEON Macroinvertebrate collection",
-        "DP1.20120.001. It keeps field opportunities, processing states, exact",
-        "collection strata, and mixed identification ranks visible."
+        "An unofficial explorer for the aquatic invertebrates in NEON's",
+        "Macroinvertebrate collection (DP1.20120.001). NEON, the National",
+        "Ecological Observatory Network, samples the same streams, rivers, and",
+        "lakes year after year. The app keeps every planned sample, its",
+        "processing status, the exact sampling method, and each identification",
+        "rank visible."
       )),
       div(
         class = "honesty-box",
@@ -1023,24 +1592,58 @@ server <- function(input, output, session) {
         )
       ),
       h4("Source and release"),
-      p(HTML(sprintf(
-        paste0(
-          "Public NEON <a href='https://data.neonscience.org/data-products/DP1.20120.001' ",
-          "target='_blank' rel='noopener'>DP1.20120.001</a> · release <b>%s</b> · ",
-          "provisional data <b>%s</b> · publication through <b>%s</b>."
-        ),
-        htmltools::htmlEscape(source$release %||% "Unavailable"),
+      p(HTML(paste0(
+        "Public NEON <a href='https://data.neonscience.org/data-products/DP1.20120.001' ",
+        "target='_blank' rel='noopener'>DP1.20120.001</a> · release <b>", esc(release),
+        "</b> · DOI <a href='", esc(doi_url), "' target='_blank' rel='noopener'>",
+        esc(doi), "</a> · provisional data <b>",
         if (isTRUE(source$include_provisional)) "included" else "not included",
-        htmltools::htmlEscape(source$publication_date_max %||% "Unavailable")
+        "</b> · publication through <b>",
+        esc(field(source$publication_date_max) %||% "Unavailable"), "</b>",
+        if (!is.na(DATA_THROUGH))
+          paste0(" · records through <b>", esc(DATA_THROUGH), "</b>"),
+        "."
+      ))),
+      p(class = "about-cite", HTML(paste0(
+        "Cite the data as: NEON (National Ecological Observatory Network). ",
+        "Macroinvertebrate collection (DP1.20120.001), ", esc(release), ". ",
+        "<a href='https://doi.org/", esc(doi), "' target='_blank' rel='noopener'>",
+        "https://doi.org/", esc(doi), "</a>. ",
+        "Dataset accessed from ",
+        "<a href='https://data.neonscience.org' target='_blank' rel='noopener'>",
+        "https://data.neonscience.org</a>",
+        if (!is.null(fetched)) paste0(" on ", esc(substr(fetched, 1L, 10L))),
+        "."
       ))),
       h4("Explore the NEON series"),
+      # Each card: the main link opens the live app, a small secondary link
+      # opens its cover. Two sibling links, never one nested inside the other.
       div(class = "sibling-grid", lapply(SUITE_REGISTRY, function(item) {
-        tags$a(
-          class = paste("sib-card", if (identical(item$dpid, NEON_DPID)) "is-self" else ""),
-          href = item$url, target = "_blank", rel = "noopener",
-          div(class = "sib-emoji", item$emoji),
-          div(div(class = "sib-name", item$name),
-              div(class = "sib-tag", item$tag))
+        self <- identical(item$dpid, NEON_DPID)
+        div(
+          class = paste("sib-card", if (self) "is-self" else ""),
+          if (self) {
+            div(class = "sib-main",
+                div(class = "sib-emoji", item$emoji),
+                div(div(class = "sib-name", item$name),
+                    div(class = "sib-tag", item$tag)))
+          } else {
+            tags$a(
+              class = "sib-main", href = item$app %||% item$url,
+              target = "_blank", rel = "noopener",
+              div(class = "sib-emoji", item$emoji),
+              div(div(class = "sib-name", item$name),
+                  div(class = "sib-tag", item$tag))
+            )
+          },
+          if (self) {
+            tags$span(class = "sib-note", "You are here")
+          } else {
+            tags$a(class = "sib-about", href = item$url, target = "_blank",
+                   rel = "noopener",
+                   `aria-label` = paste("About page:", item$name),
+                   "About page")
+          }
         )
       }))
     )

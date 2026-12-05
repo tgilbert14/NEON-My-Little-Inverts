@@ -1,6 +1,204 @@
-# My Little Inverts — build/test handoff
+# My Little Inverts: build/test handoff
 
-## 2026-08-05 — Cover badge removal source handoff (America/Phoenix)
+## 2026-12-04: 2026-12 polish pass [Claude] (America/Phoenix)
+
+### Scope and authority
+
+- Source branch `polish/2026-12-cleanup`, cut from `inverts/finish-audit-2026-10`
+  at `79d15412bf28715447f921e0ad8afcc2d40da88d`, the head of the open PR #12.
+  It is stacked on PR #12: merge PR #12 first. One draft PR from this branch;
+  nothing merged, dispatched or deployed by this session.
+- Found by walking every tab in headless Chromium at 1440x900 and 375x812 on
+  SYCA (the default), BARC (a lake) and TECR (the sparsest stream), by the same
+  walk against the live Connect app, by the repo gates and by the hub suite
+  lint. The science contract, estimators, QC rules, data schema and all 34 site
+  bundles are unchanged.
+
+### Fixes, commit by commit
+
+- `c4bc6fb`: a stray merge marker in `www/inverts.css` voided the rule after
+  it; removed.
+- `bbaf54c`: each DataTable sits in a plain full-width div (`dt_out()` in
+  `global.R`). A bare `DTOutput` in a bslib card is a fill item held to 400 px:
+  long tables hid their pager, and the selected QC status table spilled over
+  the per-status CSV button, which a click could not reach. One-page tables
+  drop the pager; long text gets a readable width; short labels stay on one
+  line.
+- `2df7bff`: the network chart colours each site by its one recorded water
+  type. The site index lists every value seen ("(not recorded) | stream"), and
+  plotly draws an unnamed colour level transparent, so SYCA and TOOK were
+  invisible.
+- `898a796`: BLWA is named Black Warrior River; ARIK's water type is stream, as
+  in every NEON field record for it.
+- `da6afa2`: the taxon charts label all 24 charted taxa (Plotly showed 12 of 24
+  labels); below 500 px they chart 12 taxa with wrapped names; the "Showing n
+  of N taxa" note is the chart title.
+- `89aaa0d`: legends sit above the plot, clear of the x-axis title and the
+  camera button.
+- `9ca062b`: the splash column is centred (it sat 24 px from the left and
+  176 px from the right); the phone help button is icon-only, so the top bar is
+  one line (59 px tall, was 93).
+- `5641201`: the count-eligible hero icon is a check box, not the digits "123";
+  the timeline note says every opportunity has a usable date instead of "0 have
+  no usable collection date"; a plainer strata intro.
+- `1afd2f4`: QC and taxon search show a one-line hint instead of an empty
+  placeholder table.
+- `b4c1d76`: the strata selectors open on the method family sampled at the
+  most events (SYCA riffle and Surber, 15 events, was pool and core, 3; BARC
+  pelagic and petite Ponar).
+- `4b96bb3`: the refresh publisher warns (`::warning::` and a run-summary line)
+  when it force-updates `automation/invert-data-refresh` over an unmerged
+  candidate whose release files differ from `main`, ported from Small Mammal; a
+  no-change run says whether the branch is a byte-twin of `main`.
+- `1187ee4`: date-time table cells stay on one line.
+- `1f13774`: `.gitignore` covers `.DS_Store` and `rsconnect/`.
+- `2ac6b14`: the README is rewritten around a six-step walkthrough; its eight
+  screenshots live in root `assets/`, outside the Connect manifest and the
+  Pages payload.
+- `8d398dd` (docs) adds the polish section to `docs/project-status.md`, this
+  entry and two app lessons, and takes the em dashes out of this file's
+  headings.
+- `c533d00`: wraps the new site-metadata comment and realigns the BLWA row; no
+  value changes.
+- `7eadba9`: the per-status CSV appears only once a flag is picked. `1afd2f4`
+  had disabled it with shinyjs, but Shiny's download binding drops the
+  "disabled" class, so the link still looked and acted live.
+- `d4cb4dd`: the help button is legible in the dark theme; Bootstrap does not
+  flip `btn-outline-dark`, so it drew near-black on the night background.
+- `c6e15c7` (docs) records both in `docs/project-status.md`.
+
+### Refresh loop and the review branch
+
+- `automation/invert-data-refresh` at
+  `cc322fdb156eed812a7fd9005a810528c2a04244` (bot, 2026-08-31) changed only the
+  three identity files; `main` committed the same bytes a minute later in
+  `21901f15e425abe843befe31a6044a113a5aa321`. Its data and identity files equal
+  `main`'s. The three files that differ (`.env.example`, `.gitignore`,
+  `refresh-data.yml`) are PR #10 and PR #11 work the branch predates, so a merge
+  would revert them.
+- Scheduled run `42376533491` (2026-11-07, week 1) produced and validated a
+  candidate from `main`, and the publisher logged "No validated candidate
+  change": a correct no-op that left the August branch in place. The other
+  October and November runs stopped at the calendar gate, as designed.
+- NEON product metadata on 2026-12-04: RELEASE-2026 is the newest release, with
+  months through 2024-11 at 34 sites; the newest change-log entry is dated
+  2026-03-20, before the 2026-08-04 fetch. The data on `main` is current for its
+  release pin.
+- Verdict: close. Delete the branch (owner action, listed in
+  `docs/project-status.md`); no rebuild is needed, and the publisher recreates
+  the branch on the next real change.
+
+### Evidence on the final source tree
+
+- Gates (R 4.5.2, macOS arm64, 2026-12-04): source contract 143, science
+  contract 109, producer 43, release verifier 64 and loaded-app contract 133
+  checks; the app-source parse; `test_release_identity.R`;
+  `test_post_deploy_smoke.sh`; `node --check` on the JS; the custom-message
+  handler check; `npm run check:cover`; actionlint; gitleaks on the tree and the
+  branch commits; `git diff --check`; hub suite lint 0 red, 0 yellow. All
+  passed.
+- Browser walk: no console errors, page errors or failed requests; no table
+  clipped in any tab at 1440 px, at 375 px or on TECR; every network trace
+  coloured; 24 taxon labels on desktop and 12 on a phone; splash centred; phone
+  top bar 59 px; all nine downloads produced non-empty files, the PDF included.
+  The same walk in WebKit, and a dark-theme pass over five tabs at both widths,
+  found no errors.
+- The repo's post-deploy browser probe, pointed at the local app with its Pages
+  half skipped (Pages serves `docs/` only after a merge), passed its Connect
+  checks at 1280, 390, 320 and 375 px, including no card overflow on any phone
+  tab.
+
+### Release identity
+
+- Runtime files (`global.R`, `ui.R`, `server.R`, `R/site_metadata.R`,
+  `www/inverts.css`, `www/poster.css`) and one identity-bound doc
+  (`docs/project-status.md`) changed, so the three generated files change. No
+  dispatch was run: they come from the pull-request validator's stale-identity
+  diff, applied byte for byte, then checked with the writer's verify mode and
+  `verify_refresh_candidate.R`.
+- Draft PR #13 (`polish/2026-12-cleanup` into `main`). PR run `47453706462`
+  (head `8d398dd`) and run `47454993692` (head `c533d00`) were cancelled once a
+  newer head superseded them. Run `47455727921` (head `c6e15c7`) passed
+  `gate`, `produce_candidate` and the validator up to the stale-identity step,
+  which printed the three files' diff; the build commit applies it. The
+  resulting blobs match the diff's index lines (`manifest.json` `0d2b011`,
+  both identity files `c094e5e`).
+- Release identity
+  `sha256:816793ab823632fb4a263cfb504851ff433b1ceebeac80465b3db12244f57d49`
+  (runtime payload `5f4e5eb2d65b3a2dffba2c53170f1483e26b42bdf522a76c884286e0796c21a2`,
+  Pages payload `4219c3f58998d013096433263f083c441c2aac1d0d12a686802f7413c3dc2947`);
+  57 manifest files; terra 1.8-50; neonUtilities absent. The data hashes are
+  unchanged. Besides the checksums, the validator's manifest carries one
+  package-metadata change: the `Built` stamp of `glue` (same version) moved
+  from 2026-08-12 to 2026-12-01, so the pinned snapshot's binary was rebuilt
+  upstream.
+- Local check of the applied files: identity verify mode passed (34 bundles,
+  56 runtime files, 14 Pages files) and `verify_refresh_candidate.R` against
+  the committed site index passed (7,198 field opportunities, headline oracles
+  included).
+
+### Next actions
+
+- The PR run on the build commit must pass in full: `validate_candidate`
+  through "Verify the exact release candidate". `publish_candidate` is skipped
+  on pull requests.
+- Merge PR #12 first (a merge commit keeps this branch's base), then this PR.
+- After the merge, **Verify My Little Inverts production** must prove Pages and
+  Connect expose
+  `sha256:816793ab823632fb4a263cfb504851ff433b1ceebeac80465b3db12244f57d49`.
+  The CARTO tile check warns until `CARTO_BASEMAP_KEY` is set on the Connect
+  content. Record the merge, Pages and post-deploy run IDs here.
+- Owner actions: delete `automation/invert-data-refresh`; set
+  `CARTO_BASEMAP_KEY`; add a ruleset on `main`.
+
+## 2026-10-26: 2026-10 suite-audit finish (America/Phoenix)
+
+### Scope and authority
+
+- Source branch `inverts/finish-audit-2026-10`, cut from `origin/main` at
+  `42f1616b604079d98dbeddfbe8521fdcd6d7cf2b` (the PR #11 merge). One review PR
+  from this branch; nothing merged or deployed by this session.
+- Fixes the NEON suite audit of 2026-10-18 for this app: its finish-ledger row,
+  the cross-cutting list and the appendix findings. Dispositions are in
+  `docs/project-status.md`; the public-claim changes are in
+  `docs/EXPERT-REVIEW.md`.
+- The science contract, estimators and all 34 site bundles are unchanged. The
+  validator rebuilt the 40 data files byte for byte.
+
+### Validated identity from the pinned validator
+
+- Dispatch run `40345082201` (`workflow_dispatch`, `skip_download=true`) on
+  source head `c9ae54aada7bc480fb7c929d7212636ff5d767d1`: `gate`,
+  `produce_candidate` and `validate_candidate` succeeded; `publish_candidate`
+  was skipped, as it now is for every dispatch off `main`.
+- From artifact `invert-refresh-c9ae54aada7bc480fb7c929d7212636ff5d767d1`, the
+  `manifest.json`, `release/production-identity.json` and `docs/release.json`
+  were committed byte for byte. The artifact's `data/` and `data-sample/` bytes
+  equal the committed ones (40 files).
+- Release identity
+  `sha256:a115575b9314eacdd979aa87d2f6d62577799fa76deff6383539d27d20e2dd8a`
+  (runtime payload `9f182cf6ffd0c7c900617161499f924e2e3d4b0ceaca512674387940426f0c3a`,
+  Pages payload `c4df18bbad7fe1b48e43d3cc7f985003dbd12ec4448fa4515b8f25109145d2bb`);
+  57 manifest files; terra 1.8-50; neonUtilities absent.
+- Local evidence on the same tree: identity verify mode and
+  `verify_refresh_candidate.R` passed (headline oracles included); the offline
+  family (143 source, 109 science, 43 producer, 64 release-verifier, 133
+  loaded-app checks), `npm run check:cover`, `test_release_identity.R`,
+  `test_post_deploy_smoke.sh`, actionlint and the hub lint (0 red, 0 yellow)
+  passed; an integrated Playwright round trip on the local app passed.
+
+### Next actions
+
+- The review PR's literal-head validator must pass; its stale-identity step
+  recomputes the three generated files and rejects any byte difference.
+- After the expected-head merge, **Verify My Little Inverts production** must
+  prove Pages and Connect expose
+  `sha256:a115575b9314eacdd979aa87d2f6d62577799fa76deff6383539d27d20e2dd8a`,
+  plus the new title, language and browser checks. The CARTO tile check warns
+  until `CARTO_BASEMAP_KEY` is set on the Connect content. Record the merge,
+  Pages and post-deploy run IDs here.
+
+## 2026-08-05: Cover badge removal source handoff (America/Phoenix)
 
 ### Scope and authority
 
@@ -41,7 +239,7 @@
   Pages assets, and the live Playwright/Shiny round trip. No push, merge,
   deployment, or live-production claim was made in this local pass.
 
-## 2026-08-04 — Pass-9 governance/tooling release complete
+## 2026-08-04: Pass-9 governance/tooling release complete
 
 ### Scope and authority
 
@@ -130,7 +328,7 @@ These are withheld/cancelled safeguard evidence, not production authority:
   documentation. It produced no validated artifact, candidate, review branch,
   or production byte.
 
-## 2026-08-04 — Pass-9 authoritative runtime release complete
+## 2026-08-04: Pass-9 authoritative runtime release complete
 
 ### Current position
 
@@ -340,7 +538,7 @@ bundle, derived-index, or runtime-payload byte. Next action is the suite Driver
 closeout and cross-product synthesis; do not reopen this handoff merely to record
 its own documentation-only merge.
 
-## 2026-08-03 — Previous production baseline
+## 2026-08-03: Previous production baseline
 
 This was the live baseline before Pass 9 completed; preserve it for rollback
 and comparison.
@@ -361,7 +559,7 @@ The previous bundle family was taxonomy-first (830 bouts, 6,430 samples, 9,392
 search rows, source stamp `2026-06-22`). Do not use those figures as Pass-9 data
 takeaways.
 
-## 2026-08-03 — Refresh-platform repair history
+## 2026-08-03: Refresh-platform repair history
 
 The repair series is useful platform evidence:
 

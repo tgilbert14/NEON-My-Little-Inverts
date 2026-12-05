@@ -26,6 +26,8 @@
 
 .splash.splash-map {
   max-width: 1240px;
+  /* Centre the column: on a wide screen it sat flush left. */
+  margin: 0 auto;
   padding: 0 18px 28px;
   background: transparent;
   border: 0;
