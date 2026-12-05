@@ -42,7 +42,7 @@
   the timeline note says every opportunity has a usable date instead of "0 have
   no usable collection date"; a plainer strata intro.
 - `1afd2f4`: QC and taxon search show a one-line hint instead of an empty
-  placeholder table; the per-status CSV button waits for a picked flag.
+  placeholder table.
 - `b4c1d76`: the strata selectors open on the method family sampled at the
   most events (SYCA riffle and Surber, 15 events, was pool and core, 3; BARC
   pelagic and petite Ponar).
@@ -55,9 +55,17 @@
 - `2ac6b14`: the README is rewritten around a six-step walkthrough; its eight
   screenshots live in root `assets/`, outside the Connect manifest and the
   Pages payload.
-- The docs commit adds the polish section to `docs/project-status.md`, this
+- `8d398dd` (docs) adds the polish section to `docs/project-status.md`, this
   entry and two app lessons, and takes the em dashes out of this file's
   headings.
+- `c533d00`: wraps the new site-metadata comment and realigns the BLWA row; no
+  value changes.
+- `7eadba9`: the per-status CSV appears only once a flag is picked. `1afd2f4`
+  had disabled it with shinyjs, but Shiny's download binding drops the
+  "disabled" class, so the link still looked and acted live.
+- `d4cb4dd`: the help button is legible in the dark theme; Bootstrap does not
+  flip `btn-outline-dark`, so it drew near-black on the night background.
+- `c6e15c7` (docs) records both in `docs/project-status.md`.
 
 ### Refresh loop and the review branch
 
@@ -93,6 +101,12 @@
   clipped in any tab at 1440 px, at 375 px or on TECR; every network trace
   coloured; 24 taxon labels on desktop and 12 on a phone; splash centred; phone
   top bar 59 px; all nine downloads produced non-empty files, the PDF included.
+  The same walk in WebKit, and a dark-theme pass over five tabs at both widths,
+  found no errors.
+- The repo's post-deploy browser probe, pointed at the local app with its Pages
+  half skipped (Pages serves `docs/` only after a merge), passed its Connect
+  checks at 1280, 390, 320 and 375 px, including no card overflow on any phone
+  tab.
 
 ### Release identity
 
@@ -102,6 +116,40 @@
   dispatch was run: they come from the pull-request validator's stale-identity
   diff, applied byte for byte, then checked with the writer's verify mode and
   `verify_refresh_candidate.R`.
+- Draft PR #13 (`polish/2026-12-cleanup` into `main`). PR run `47453706462`
+  (head `8d398dd`) and run `47454993692` (head `c533d00`) were cancelled once a
+  newer head superseded them. Run `47455727921` (head `c6e15c7`) passed
+  `gate`, `produce_candidate` and the validator up to the stale-identity step,
+  which printed the three files' diff; the build commit applies it. The
+  resulting blobs match the diff's index lines (`manifest.json` `0d2b011`,
+  both identity files `c094e5e`).
+- Release identity
+  `sha256:816793ab823632fb4a263cfb504851ff433b1ceebeac80465b3db12244f57d49`
+  (runtime payload `5f4e5eb2d65b3a2dffba2c53170f1483e26b42bdf522a76c884286e0796c21a2`,
+  Pages payload `4219c3f58998d013096433263f083c441c2aac1d0d12a686802f7413c3dc2947`);
+  57 manifest files; terra 1.8-50; neonUtilities absent. The data hashes are
+  unchanged. Besides the checksums, the validator's manifest carries one
+  package-metadata change: the `Built` stamp of `glue` (same version) moved
+  from 2026-08-12 to 2026-12-01, so the pinned snapshot's binary was rebuilt
+  upstream.
+- Local check of the applied files: identity verify mode passed (34 bundles,
+  56 runtime files, 14 Pages files) and `verify_refresh_candidate.R` against
+  the committed site index passed (7,198 field opportunities, headline oracles
+  included).
+
+### Next actions
+
+- The PR run on the build commit must pass in full: `validate_candidate`
+  through "Verify the exact release candidate". `publish_candidate` is skipped
+  on pull requests.
+- Merge PR #12 first (a merge commit keeps this branch's base), then this PR.
+- After the merge, **Verify My Little Inverts production** must prove Pages and
+  Connect expose
+  `sha256:816793ab823632fb4a263cfb504851ff433b1ceebeac80465b3db12244f57d49`.
+  The CARTO tile check warns until `CARTO_BASEMAP_KEY` is set on the Connect
+  content. Record the merge, Pages and post-deploy run IDs here.
+- Owner actions: delete `automation/invert-data-refresh`; set
+  `CARTO_BASEMAP_KEY`; add a ruleset on `main`.
 
 ## 2026-10-26: 2026-10 suite-audit finish (America/Phoenix)
 
