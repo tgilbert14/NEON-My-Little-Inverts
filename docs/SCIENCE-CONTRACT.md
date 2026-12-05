@@ -116,7 +116,11 @@ count, and missing taxonomy/count cannot become an observed zero.
 - Rows without `acceptedTaxonID` and without a count remain explicit unresolved
   taxonomy/count outcomes. They never create a zero or an invented taxon.
 - Identification rank remains attached to every derived taxon. A mixed-rank
-  “taxa recorded” total is descriptive support, not species richness.
+  “taxa recorded” total is descriptive support, not species richness. Wherever
+  it is shown (hero tile, PDF report, narrative, site summary CSV) it carries the
+  years it spans, as in “taxa recorded, 2017 to 2024”, and one click away the
+  sentence that it is pooled over those years, all habitats and samplers, and
+  mixed identification ranks, and grows with the number of samples and years.
 - EPT means a positive taxon record classified to Ephemeroptera, Plecoptera, or
   Trichoptera. Unknown-order positive counts remain in the composition
   denominator, and order-classification support is shown beside EPT share.
@@ -153,6 +157,60 @@ metric. Required caveats are:
 - taxa recorded is not estimated richness;
 - EPT share is descriptive, not a condition score; and
 - not detected is not absent.
+
+Inside one exact stratum the taxon chart shows each taxon's mean collection
+density per square metre (`mean_sample_density_m2`: the mean over the stratum's
+samples with a usable area, a sample without the taxon counted as zero). The
+summed expanded count is no longer charted; it stays in the taxon CSV only, as
+`sum_expanded_count_over_n_count_eligible_samples`, because a sum grows with the
+number of samples taken.
+
+## Sampling effort and resolution notes
+
+Field effort is close to fixed in this product: each bout takes 8 samples, 5 in
+the main habitat and 3 in the second, and the median bout has 8 in every year of
+`RELEASE-2026`. What changes over time is where and with what those samples were
+taken, and how finely they were identified. `R/sampling_notes.R` is the one
+source for these notes. The two stratum series, the “How this site was sampled”
+dialog (effort by year plus the dated notes), the PDF report, the event-strata
+CSV (`sampling_notes`, `streon_reach_samples`) and the notes CSV all read
+`sampling_notes_for()`.
+
+- **Dated changes from NEON documentation.** October 2018: labs identify to
+  NEON's standard taxonomic targets (user guide section 5.5; issue 16338 dates it
+  January 2018). March to December 2020: COVID-19 cancellations (issue 17916),
+  shown at a site only when its bundle has a sample marked impractical for
+  logistics in that window (16 of 34 sites). June to October 2022: the
+  Yellowstone flood closed BLDE (issue 68017). 2023: a second taxonomy lab
+  (issue 102404); the species-rank share of identifications fell at 27 of 34
+  sites. A change that persists is a dashed line and a gap is a light band on
+  both stratum series; a line is drawn only where the series has points on both
+  sides of it, and its hover gives the sentence and the source.
+- **Missed bouts.** A stratum series breaks at every site event between two
+  plotted events that has no point of its own, and in any calendar year with no
+  event, so a line never joins across a gap.
+- **STREON reach, measured from the sampleID prefix.** Samples whose ID starts
+  `STCU`, `STKG`, `STMA` or `STWA` were taken in the STREON reach, the downstream
+  500 m (user guide section 3.6). NEON says they count like any other sample, so
+  they stay in every denominator; the dialog names each bout that has them and
+  the stratum hover says how many of a point's samples came from that reach. In
+  this release: CUPE May 2015, KING July 2015 and WALK July 2015 (8 of 16 each),
+  and MAYF November 2014 (3 of 11).
+- **Sampler swaps, measured from the event strata.** Where one water type and
+  habitat at a site was sampled with more than one sampler across years (21 of
+  34 sites), the Event strata tab names each sampler and its years; each sampler
+  stays its own series.
+- **Laboratory effort, written from the next refresh.** The producer adds two
+  opportunity columns: `n_individuals_identified`, the sum of `individualCount`
+  over the sample's processed taxonomy rows (NA when any of those counts is
+  missing, negative or not a whole number), and `subsample_percent`, the
+  `inv_persample` `subsamplePercent` when it lies in (0, 100]. Both are NA unless
+  the sample is count-eligible. Taxa per sample rises with the number of animals
+  identified, so the event-strata table shows the mean beside it once the columns
+  exist; no rarefaction is made. This is an additive change inside schema
+  `2.1.0`: bundles built before it stay valid, the release verifier accepts the
+  base opportunity columns alone or followed by exactly these two, and when they
+  are present it recomputes both from the raw taxonomy and per-sample tables.
 
 ## Acceptance invariants
 
