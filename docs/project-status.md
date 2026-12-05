@@ -16,7 +16,7 @@ The current change's candidate, PR, merge, Pages and Connect status belong in
   7,198 field opportunities, records through 2024-11-26.
 - **Deploy.** Posit Connect Cloud watches `main`; Pages serves `docs/`. One
   content-addressed release identity binds the data family, runtime files,
-  Pages payload and Connect manifest, and the post-deploy workflow proves both
+  Pages payload and Connect manifest, and the `live` workflow proves both
   hosts serve it.
 - **Refresh.** Weekly cron with the shared NEON-suite calendar gate (week 1).
   Scheduled runs rebuild derived files from the committed bundles; a full NEON
