@@ -888,4 +888,45 @@ misaligned_code$inv_taxonomyProcessed$sampleCode[
 expect_error(build_inv_science_contract(misaligned_code),
              "sampleCode conflicts with field provenance")
 
+# 2026-12 effort pass: lab effort per sample. Taxa per sample rises with the
+# number of animals identified, so the producer writes that number and the
+# share of the sample sorted, on count-eligible samples only.
+lab_index <- match(c("SYCA.S1", "SYCA.S2", "SYCA.S3", "SYCA.S5", "SYCA.S7"),
+                   opp$sampleID)
+expect_true(identical(tail(names(opp), 2L),
+                      c("n_individuals_identified", "subsample_percent")) &&
+              identical(names(opp), names(inv_science_empty_opportunities())),
+            "lab-effort columns close the opportunity schema")
+expect_true(is.integer(opp$n_individuals_identified),
+            "animals identified is a whole count")
+expect_equal(opp$n_individuals_identified[lab_index], c(20, 20, 5, NA, 0),
+             "animals identified sums individualCount on count-eligible samples")
+expect_true(all(is.na(opp$n_individuals_identified[!opp$count_eligible])),
+            "animals identified stays NA off the count denominator")
+expect_true(all(is.na(opp$subsample_percent)),
+            "subsample percent is NA when inv_persample does not carry it")
+sorted_share <- fixture_science_source()
+sorted_share$inv_persample$subsamplePercent <- c(100, 50, 25, 100, 0)
+sorted_share_opp <- build_inv_science_contract(sorted_share)$opportunities
+expect_equal(
+  sorted_share_opp$subsample_percent[match(
+    c("SYCA.S1", "SYCA.S2", "SYCA.S3", "SYCA.S5", "SYCA.S7"),
+    sorted_share_opp$sampleID
+  )],
+  c(100, 50, 25, NA, NA),
+  "subsample percent is kept in (0, 100] and only on count-eligible samples"
+)
+fractional_count <- fixture_science_source()
+fractional_count$inv_taxonomyProcessed$individualCount[[1L]] <- 4.5
+fractional_opp <- build_inv_science_contract(fractional_count)$opportunities
+expect_true(
+  is.na(fractional_opp$n_individuals_identified[
+    fractional_opp$sampleID %in% "SYCA.S1"
+  ]) &&
+    identical(fractional_opp$n_individuals_identified[
+      fractional_opp$sampleID %in% "SYCA.S2"
+    ], 20L),
+  "a sample with a fractional individualCount has no animals-identified total"
+)
+
 cat(sprintf("Inverts science-contract fixtures passed (%d checks).\n", checks))
