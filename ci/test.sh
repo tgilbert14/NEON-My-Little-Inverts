@@ -34,3 +34,15 @@ bash scripts/test_post_deploy_smoke.sh
 INV_RELEASE_IDENTITY_MODE=verify INV_WRITE_PAGES_RELEASE=1 \
   Rscript --vanilla scripts/write_release_identity.R
 cmp -s release/production-identity.json docs/release.json
+
+# The local rewrite that `node ci/manifest.mjs fix` runs must reproduce the
+# committed identity exactly and put manifest.json back unchanged.
+identity_files=(release/production-identity.json docs/release.json manifest.json)
+before=$(git hash-object "${identity_files[@]}")
+Rscript --vanilla scripts/regen_release_identity.R >/dev/null
+after=$(git hash-object "${identity_files[@]}")
+if [[ "$before" != "$after" ]]; then
+  echo "scripts/regen_release_identity.R changed the committed identity or manifest." >&2
+  exit 1
+fi
+echo "identity rewrite ok: a local rewrite reproduces the committed identity"

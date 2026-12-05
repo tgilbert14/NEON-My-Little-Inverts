@@ -191,10 +191,9 @@ A full NEON fetch (`scripts/fetch_inv_all.R`) needs a `NEON_TOKEN`; see
   `docs/release.json` bind the data, the published files, every root
   `docs/*.md` except the handoff, and the manifest's package records. `check`
   recomputes the identity from the committed files and fails if the committed
-  copies differ. To regenerate them after a change, dispatch the refresh
-  workflow on your branch with `skip_download=true` and commit the
-  `manifest.json`, `release/production-identity.json` and `docs/release.json`
-  from its `invert-refresh-<sha>` artifact.
+  copies differ. After a change, `node ci/manifest.mjs fix` (R with jsonlite
+  and digest) rewrites both identity files and the manifest checksums; commit
+  them with the change.
 
 ### Data pipeline
 
@@ -205,7 +204,8 @@ scripts/build_cross_site.R         network index from the hashed site bundles (n
 scripts/build_search_index.R       taxon search index from the hashed site bundles (no fetch)
 scripts/verify_refresh_candidate.R independent candidate, roster, schema and headline-oracle gate
 scripts/check_derived_drift.R      committed indexes equal a rebuild from the bundles (content, not bytes)
-scripts/write_release_identity.R   validator-only Pages and Connect identity
+scripts/write_release_identity.R   Pages and Connect release identity (write and verify modes)
+scripts/regen_release_identity.R   local identity rewrite; `node ci/manifest.mjs fix` runs it
 scripts/post_deploy_smoke.sh       waits for both hosts to serve the exact validated identity
 scripts/post_deploy_browser.mjs    live browser check of the cover and the Connect app
 ```

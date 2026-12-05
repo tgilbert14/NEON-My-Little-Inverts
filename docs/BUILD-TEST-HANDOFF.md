@@ -1,5 +1,24 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-05: the release identity is rewritten locally [Claude] (America/Phoenix)
+
+- Branch `ci/local-identity` from `origin/main` at `1488d0f`.
+  `scripts/regen_release_identity.R` rewrites `release/production-identity.json`
+  and `docs/release.json` from the checkout: it puts a manifest without the
+  identity file over `manifest.json` for the writer's write mode, keeps the
+  committed package records, and restores `manifest.json` byte for byte.
+  `ci/app.conf` sets `PRE_FIX` to it, so `node ci/manifest.mjs fix` is the one
+  command; it needs R with jsonlite and digest.
+- On unchanged `main`, `fix` changed nothing. `ci/test.sh` now checks that a
+  rewrite reproduces the committed identity.
+- `docs/project-status.md` now names the `live` workflow. That edit rebinds the
+  Pages payload, so the release identity moves from
+  `sha256:816793ab823632fb4a263cfb504851ff433b1ceebeac80465b3db12244f57d49` to
+  `sha256:dbbb490d452e18603d22f88c07a139698c544871a23bf7895952f4543c6ded71`.
+  Published bytes that change: `release/production-identity.json` (and its
+  checksum in `manifest.json`); Pages bytes: `docs/release.json` and
+  `docs/project-status.md`. No data, package or code change.
+
 ## 2026-12-04: one `check` workflow and a `live` workflow [Claude] (America/Phoenix)
 
 - Branch `ci/check-live` from `origin/main` at `6baa5e7`. Adds the suite's

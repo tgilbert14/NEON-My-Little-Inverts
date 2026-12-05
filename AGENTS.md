@@ -98,7 +98,7 @@ tree data.
 | Change | Minimum evidence |
 | --- | --- |
 | `docs/BUILD-TEST-HANDOFF.md` only | Link/placeholder scan and `git diff --check`; its exact path is the sole authored Pages file excluded from release identity |
-| Any other root `docs/*.md` | Link/placeholder scan, `git diff --check`, identity regeneration in the clean validator, and an exact candidate; a new raw fetch is not required when source/data are unchanged |
+| Any other root `docs/*.md` | Link/placeholder scan, `git diff --check`, `node ci/manifest.mjs fix` to regenerate the identity, and a green `check`; a new raw fetch is not required when source/data are unchanged |
 | Poster/CSS/client JS | Cover check at desktop/mobile/reduced motion, client handler tests, release-identity test |
 | Shiny UI/server | Loaded-app contract, focused runtime test, browser round trip |
 | Science/eligibility | Science-contract version review, adversarial fixture, whole offline contract family, expert-review update |
@@ -110,19 +110,26 @@ One workflow, `check`, has to pass on a pull request
 `bash ci/local.sh` before you push: it runs the same steps. After a merge, the
 `live` workflow waits until Pages and Connect serve the merged release identity.
 
-`manifest.json` is checked in two parts: file checksums against the files
-(`node ci/manifest.mjs fix` repairs them, no R needed), and package names,
-versions and sources against what CI installs from the dated snapshot.
+`manifest.json` is checked in two parts: file checksums against the files,
+and package names, versions and sources against what CI installs from the
+dated snapshot.
 
-The production identity and Pages receipt also bind the published files, the
-root `docs/*.md` other than the handoff, and the manifest's package records, so
-a change to any of them needs a new identity. `check` recomputes the identity
-from the committed files and fails on a difference. To regenerate it, dispatch
-**Propose immutable NEON invert refresh** on your branch with
-`skip_download=true`; a dispatch off `main` validates and uploads
-`invert-refresh-<sha>` but publishes nothing. Commit exactly the
-`manifest.json`, `release/production-identity.json` and `docs/release.json`
-from that artifact.
+The production identity and Pages receipt bind the published files, the root
+`docs/*.md` other than the handoff, and the manifest's package records, so a
+change to any of them needs a new identity. `check` recomputes the identity
+from the committed files and fails on a difference. One local command brings
+the identity and the manifest checksums up to date (it needs R with jsonlite
+and digest):
+
+```sh
+node ci/manifest.mjs fix
+```
+
+It runs `scripts/regen_release_identity.R` first (the `PRE_FIX` line in
+`ci/app.conf`), then updates the checksums. Commit `manifest.json`,
+`release/production-identity.json` and `docs/release.json` with your change.
+A package change is the one case that still needs CI: take the manifest the
+`check` run built, then run `fix`.
 
 ## Change hygiene
 
