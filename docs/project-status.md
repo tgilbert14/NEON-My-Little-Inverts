@@ -87,11 +87,12 @@ The current change's candidate, PR, merge, Pages and Connect status belong in
   the method family sampled at the most events (SYCA: riffle and Surber, 15
   events, not pool and core, 3).
 - **Shell and copy.** The splash column is centred; the phone help button is
-  icon-only, so the top bar stays on one line; the count-eligible hero icon is
-  no longer the digits "123"; the timeline note no longer says "0 have no
-  usable collection date"; the strata intro is plain; QC and taxon search show a
-  hint instead of a placeholder table; the per-status CSV waits for a flag to be
-  picked; a stray merge marker that voided a stylesheet rule is gone.
+  icon-only, so the top bar stays on one line, and it is legible in the dark
+  theme; the count-eligible hero icon is no longer the digits "123"; the
+  timeline note no longer says "0 have no usable collection date"; the strata
+  intro is plain; QC and taxon search show a hint instead of a placeholder
+  table; the per-status CSV appears once a flag is picked; a stray merge marker
+  that voided a stylesheet rule is gone.
 - **Site metadata.** BLWA is named Black Warrior River (it read "Black Warrior
   River (Lower Flint)"); ARIK's water type is stream, as in every one of its
   NEON field records.
