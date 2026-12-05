@@ -214,6 +214,10 @@ CSV (`sampling_notes`, `streon_reach_samples`) and the notes CSV all read
   `2.1.0`: bundles built before it stay valid, the release verifier accepts the
   base opportunity columns alone or followed by exactly these two, and when they
   are present it recomputes both from the raw taxonomy and per-sample tables.
+  `n_individuals_identified` sums every processed taxonomy row for the sample,
+  so it can include large or rare animals picked outside the subsample. It is
+  not yet a fixed-count base: no 300-animal floor or rarefaction is built on it
+  until that is checked against real tables.
 
 ## Acceptance invariants
 

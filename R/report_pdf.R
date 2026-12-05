@@ -83,7 +83,7 @@
     TYPE_LAB[meta$aquaticSiteType] %||% meta$aquaticSiteType %||% "Water type unavailable",
     if (nrow(site_row)) paste0("NEON ", site_row$domain[[1L]], " · ",
                                site_row$state[[1L]]) else site_code,
-    inv_year_label(meta)
+    gsub("\u2013", " to ", inv_year_label(meta), fixed = TRUE)   # the PDF font has no en dash
   )
   text_at(left, 109.2, subtitle, cex = 0.95, color = teal_dark)
   bio_end <- 105.6

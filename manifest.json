@@ -3224,19 +3224,19 @@
       "checksum": "b4dd5960ba08be6c0b59044997fe1aeb"
     },
     "R/report_pdf.R": {
-      "checksum": "09223e74663f02136bd3fe2ff14ceb44"
+      "checksum": "05ce4553008bbdddacd8b8979809f099"
     },
     "R/sampling_notes.R": {
-      "checksum": "c1ab882a7c7414bfc78f4807c93b0533"
+      "checksum": "2eb289db3dd0a3230f0d35c52727fd16"
     },
     "R/site_metadata.R": {
       "checksum": "014972d4e53af63d387cb2323688d674"
     },
     "release/production-identity.json": {
-      "checksum": "0cb55b67a53516aa13df8c1c1c09f4a1"
+      "checksum": "db9efe7522387242e6aedc53ac382a19"
     },
     "server.R": {
-      "checksum": "20f3a538f0d5def95948272a02454d51"
+      "checksum": "d0f4ad8fef3c868a7367ca24826ac45a"
     },
     "ui.R": {
       "checksum": "af31a4cd29b372156a70a79ef7e87a78"
@@ -3254,7 +3254,7 @@
       "checksum": "e1acfd9d3aca6a89642dc5a076562e96"
     },
     "www/inverts.css": {
-      "checksum": "b3a910a633dbc33ca0538eb6285c6c93"
+      "checksum": "0c70206489c70828673cbf683cd475bb"
     },
     "www/pincards.js": {
       "checksum": "f1a3092b489c3aedf9696ec51422c9e5"

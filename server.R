@@ -421,8 +421,9 @@ server <- function(input, output, session) {
       easyClose = TRUE, size = "l",
       p(class = "sampling-intro", paste(
         "Effort at this site each year, counted from the field records in this",
-        "release. A bout is one collection visit; counted samples have a usable",
-        "laboratory count. Special collections outside the bout design (grab,",
+        "release. A bout is one collection visit. Planned samples are the ones",
+        "the design called for, missed ones were not taken, and counted ones have",
+        "a usable laboratory count. Special collections outside the bout design (grab,",
         "bryozoan or macroalgae samples) are left out."
       )),
       div(
@@ -793,6 +794,11 @@ server <- function(input, output, session) {
     )
   })
 
+  # A long hover sentence, escaped and broken into lines that stay inside the chart.
+  hover_wrap <- function(x, width = 58L) vapply(as.character(x), function(s)
+    paste(htmltools::htmlEscape(strwrap(s, width = width)), collapse = "<br>"),
+    character(1), USE.NAMES = FALSE)
+
   # Hover and pin-card lines for NEON field flags at one chart's points.
   field_flag_lines <- function(flag_n, flag_values, legacy_n, denominator) {
     list(
@@ -931,8 +937,8 @@ server <- function(input, output, session) {
       ),
       ifelse(nzchar(small_text), paste0("<br>", small_text), ""),
       ifelse(nzchar(streon), paste0("<br>", streon), ""),
-      ifelse(nzchar(flag_text), paste0("<br>", htmltools::htmlEscape(flag_text)), ""),
-      ifelse(nzchar(legacy_text), paste0("<br>", htmltools::htmlEscape(legacy_text)), "")
+      ifelse(nzchar(flag_text), paste0("<br>", hover_wrap(flag_text)), ""),
+      ifelse(nzchar(legacy_text), paste0("<br>", hover_wrap(legacy_text)), "")
     )
     se <- num(data$se_sample_density_m2)
     mean_density <- num(data$mean_sample_density_m2)
@@ -1009,8 +1015,8 @@ server <- function(input, output, session) {
     data$ept_hover <- paste0(
       n_label,
       ifelse(nzchar(streon), paste0("<br>", streon), ""),
-      ifelse(nzchar(flag_text), paste0("<br>", htmltools::htmlEscape(flag_text)), ""),
-      ifelse(nzchar(legacy_text), paste0("<br>", htmltools::htmlEscape(legacy_text)), "")
+      ifelse(nzchar(flag_text), paste0("<br>", hover_wrap(flag_text)), ""),
+      ifelse(nzchar(legacy_text), paste0("<br>", hover_wrap(legacy_text)), "")
     )
     data$order_hover <- n_label
     ept <- num(data$mean_sample_pct_ept_of_all_estimated_count)

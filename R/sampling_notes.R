@@ -355,7 +355,7 @@ inv_notes_on_dates <- function(notes, dates) {
 # Special-ID collections are left out: they are extra grabs, not bout samples.
 sampling_effort_by_year <- function(opportunities) {
   empty <- data.frame(Year = character(), Bouts = integer(),
-                      `Samples planned` = integer(), `Not taken` = integer(),
+                      Planned = integer(), Missed = integer(),
                       Counted = integer(), check.names = FALSE,
                       stringsAsFactors = FALSE)
   if (is.null(opportunities) || !nrow(opportunities)) return(empty)
@@ -372,8 +372,8 @@ sampling_effort_by_year <- function(opportunities) {
     data.frame(
       Year = y,
       Bouts = length(unique(event[i & !is.na(event) & nzchar(event)])),
-      `Samples planned` = sum(i),
-      `Not taken` = sum(i & practical %in% FALSE),
+      Planned = sum(i),
+      Missed = sum(i & practical %in% FALSE),
       Counted = sum(i & counted %in% TRUE),
       check.names = FALSE, stringsAsFactors = FALSE
     )
