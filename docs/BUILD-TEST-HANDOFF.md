@@ -1,5 +1,27 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-04: `refresh-data.yml` no longer runs on pull requests [Claude] (America/Phoenix)
+
+- Branch `ci/refresh-no-pr` from `origin/main` at `b3a06fd`. The shared
+  `check.yml` and `ci/README.md` are synced from the suite template first (a
+  push to `main` no longer cancels the previous push's check).
+- `refresh-data.yml` runs on its schedule and by hand only. Removed: the
+  `pull_request` trigger, the pull-request half of `SOURCE_SHA`, the fork test
+  on the token probe, the `github.event_name != 'pull_request'` term on the
+  publisher, and the step "Reject a stale committed identity on pull requests"
+  (a byte comparison after a rebuild). The scheduled and dispatched paths are
+  unchanged. The shared calendar-gate block is left byte-identical, so its
+  `pull_request` branch stays and can no longer be reached.
+- `check` already rejects a stale identity: `ci/test.sh` runs the identity
+  writer in verify mode and then requires a local rewrite to change nothing.
+  A bound doc edited without `node ci/manifest.mjs fix` fails both.
+- `ci/test.sh` now also requires the committed `data/` and `data-sample/` files
+  to equal the publication allowlist the validator packages (40 files).
+- `scripts/check_cover.mjs` no longer looks for the removed step; it requires
+  the two identity checks in `ci/test.sh` and no `pull_request` trigger in
+  `refresh-data.yml`.
+- No published file, data file, `manifest.json` or release identity changed.
+
 ## 2026-12-05: the release identity is rewritten locally [Claude] (America/Phoenix)
 
 - Branch `ci/local-identity` from `origin/main` at `1488d0f`.
