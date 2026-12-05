@@ -105,13 +105,24 @@ tree data.
 | Source/fetch | Real-class round trip, source fixtures, exact raw replay, no secret/body logging |
 | Bundle/manifest/release | Full producer, clean validator, deterministic second build, exact-head release workflow |
 
-The manifest, production identity and Pages receipt are generated only by the
-pinned validator. For a source change on a branch, dispatch **Propose immutable
-NEON invert refresh** on that branch with `skip_download=true`; a dispatch off
-`main` validates and uploads `invert-refresh-<sha>` but publishes nothing. Commit
-exactly the `manifest.json`, `release/production-identity.json` and
-`docs/release.json` from that artifact; the pull-request validator then
-recomputes them and rejects any byte difference.
+One workflow, `check`, has to pass on a pull request
+(`.github/workflows/check.yml`; `ci/README.md` explains each step). Run
+`bash ci/local.sh` before you push: it runs the same steps. After a merge, the
+`live` workflow waits until Pages and Connect serve the merged release identity.
+
+`manifest.json` is checked in two parts: file checksums against the files
+(`node ci/manifest.mjs fix` repairs them, no R needed), and package names,
+versions and sources against what CI installs from the dated snapshot.
+
+The production identity and Pages receipt also bind the published files, the
+root `docs/*.md` other than the handoff, and the manifest's package records, so
+a change to any of them needs a new identity. `check` recomputes the identity
+from the committed files and fails on a difference. To regenerate it, dispatch
+**Propose immutable NEON invert refresh** on your branch with
+`skip_download=true`; a dispatch off `main` validates and uploads
+`invert-refresh-<sha>` but publishes nothing. Commit exactly the
+`manifest.json`, `release/production-identity.json` and `docs/release.json`
+from that artifact.
 
 ## Change hygiene
 

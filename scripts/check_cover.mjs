@@ -12,7 +12,9 @@ const ui = read("ui.R");
 const posterCss = read("www/poster.css");
 const provenance = read("docs/IMAGE-PROVENANCE.md");
 const workflow = read(".github/workflows/refresh-data.yml");
-const postDeployWorkflow = read(".github/workflows/post-deploy.yml");
+const liveWorkflow = read(".github/workflows/live.yml");
+const liveScript = read("ci/live.sh");
+const checkTests = read("ci/test.sh");
 const identityWriter = read("scripts/write_release_identity.R");
 const manifestWriter = read("scripts/write_manifest.R");
 const postDeploySmoke = read("scripts/post_deploy_smoke.sh");
@@ -307,12 +309,13 @@ requireContract(/release\/production-identity\.json/.test(identityWriter)
 requireContract(/INV_MANIFEST_PHASE/.test(manifestWriter)
   && /release\/production-identity\.json/.test(manifestWriter),
 "Connect manifest lacks the prestamp/final identity cycle break");
-requireContract(/branches: \[main\]/.test(postDeployWorkflow)
-  && /INV_RELEASE_IDENTITY_MODE=verify INV_WRITE_PAGES_RELEASE=1/.test(postDeployWorkflow)
-  && /bash scripts\/post_deploy_smoke\.sh/.test(postDeployWorkflow)
-  && /npm ci --ignore-scripts --no-audit --no-fund/.test(postDeployWorkflow)
-  && /node scripts\/post_deploy_browser\.mjs/.test(postDeployWorkflow),
-"content-aware post-deploy workflow is not wired to main");
+requireContract(/branches: \[main\b/.test(liveWorkflow)
+  && /bash ci\/live\.sh/.test(liveWorkflow)
+  && /INV_RELEASE_IDENTITY_MODE=verify INV_WRITE_PAGES_RELEASE=1/.test(checkTests)
+  && /bash scripts\/post_deploy_smoke\.sh/.test(liveScript)
+  && /npm ci --ignore-scripts --no-audit --no-fund/.test(liveScript)
+  && /node scripts\/post_deploy_browser\.mjs/.test(liveScript),
+"content-aware live workflow is not wired to main");
 requireContract(npmPackage.private === true
   && npmPackage.scripts?.["check:cover"] === "node scripts/check_cover.mjs"
   && npmPackage.devDependencies?.playwright === "1.55.1"

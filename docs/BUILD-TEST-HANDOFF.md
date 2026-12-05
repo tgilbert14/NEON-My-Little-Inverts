@@ -1,5 +1,23 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-04: one `check` workflow and a `live` workflow [Claude] (America/Phoenix)
+
+- Branch `ci/check-live` from `origin/main` at `6baa5e7`. Adds the suite's
+  `check.yml` and `live.yml` and the shared `ci/` scripts; removes
+  `post-deploy.yml`. `refresh-data.yml` is unchanged and still runs on pull
+  requests for now. No published file, data file or `manifest.json` changed.
+- `check` runs `ci/test.sh`: the message-handler and cover checks, the source,
+  science, producer and release-verifier fixtures, the loaded-app contract,
+  the 34-site release verifier and `verify_refresh_candidate.R`, the new
+  `scripts/check_derived_drift.R` (the committed indexes and demo bundle equal
+  a rebuild from the committed bundles, compared as content), the identity and
+  smoke fixtures, and a recompute of the committed release identity.
+- `live` runs `ci/live.sh`: `scripts/post_deploy_smoke.sh`, then the Playwright
+  browser probe, as `post-deploy.yml` did. The R identity recompute moved to
+  `check`, which runs on the same push.
+- `scripts/check_cover.mjs` now reads `live.yml`, `ci/live.sh` and
+  `ci/test.sh` where it read `post-deploy.yml`.
+
 ## 2026-12-04: 2026-12 polish pass [Claude] (America/Phoenix)
 
 ### Scope and authority
