@@ -4,6 +4,8 @@ name: Propose immutable NEON invert refresh
 # rebuild derived files from the committed 34-site bundle. The expensive NEON
 # download is manual-only. Only independently validated bytes reach a review
 # branch; this workflow never pushes main or creates/approves its own PR.
+# It runs on its schedule and by hand only; pull requests are checked by
+# check.yml (ci/README.md).
 
 on:
   schedule:
@@ -17,8 +19,6 @@ on:
         description: "Skip the heavy NEON re-pull; rebuild from committed 34-site bundles"
         type: boolean
         default: true
-  pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  SOURCE_SHA: ${{ github.sha }}
   RSPM: https://packagemanager.posit.co/cran/__linux__/jammy/2026-07-15
   RENV_CONFIG_REPOS_OVERRIDE: https://packagemanager.posit.co/cran/__linux__/jammy/2026-07-15
   OPENBLAS_CORETYPE: Haswell
@@ -54,7 +54,7 @@ jobs:
           PRODUCT_URL: https://data.neonscience.org/api/v0/products/DP1.20120.001
         run: |
           # Anonymous product-metadata call. A network or API failure only warns:
-          # the network must never fail a pull request. A newer NEON release fails
+          # an unreachable API must not stop the rebuild. A newer NEON release fails
           # the scheduled run loudly; new issue-log entries only warn.
           set -euo pipefail
           body=$(mktemp)
@@ -139,7 +139,7 @@ jobs:
           fi
 
       - name: Probe a NEON data endpoint with the token
-        if: steps.check.outputs.run == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: steps.check.outputs.run == 'true'
         shell: bash
         env:
           NEON_TOKEN: ${{ secrets.NEON_TOKEN }}
@@ -400,16 +400,6 @@ jobs:
           INV_RELEASE_IDENTITY_MODE=verify INV_WRITE_PAGES_RELEASE=1 Rscript --vanilla scripts/write_release_identity.R
           cmp -s release/production-identity.json docs/release.json
 
-      - name: Reject a stale committed identity on pull requests
-        if: ${{ github.event_name == 'pull_request' }}
-        run: |
-          set -euo pipefail
-          identity_paths=(manifest.json release/production-identity.json docs/release.json)
-          for path in "${identity_paths[@]}"; do
-            git ls-files --error-unmatch "$path" >/dev/null
-          done
-          git diff --exit-code -- "${identity_paths[@]}"
-
       - name: Independently reconcile the full-fetch source to the candidate
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_download == false }}
         env:
@@ -481,7 +471,7 @@ jobs:
 
   publish_candidate:
     needs: [gate, validate_candidate]
-    if: github.event_name != 'pull_request' && needs.gate.outputs.run == 'true' && needs.validate_candidate.result == 'success' && github.ref == 'refs/heads/main'
+    if: needs.gate.outputs.run == 'true' && needs.validate_candidate.result == 'success' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     permissions:
       contents: write

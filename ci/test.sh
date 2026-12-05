@@ -22,6 +22,23 @@ Rscript --vanilla scripts/check_loaded_app_contract.R
 Rscript --vanilla -e 'source("scripts/inv_release_verifier.R"); summary <- inv_verify_release_data("."); stopifnot(identical(summary$sites, 34L))'
 Rscript --vanilla scripts/verify_refresh_candidate.R
 
+# The committed data family is exactly the publication allowlist: 34 site
+# bundles, the release contract and source receipt, three indexes and the demo
+# bundle. The refresh validator packages the same list; a stray file fails here.
+expected_sites=(ARIK BARC BIGC BLDE BLUE BLWA CARI COMO CRAM CUPE FLNT GUIL HOPB KING LECO LEWI LIRO MART MAYF MCDI MCRA OKSR POSE PRIN PRLA PRPO REDB SUGG SYCA TECR TOMB TOOK WALK WLOU)
+expected_data=$({
+  printf 'data/sites/%s.rds\n' "${expected_sites[@]}"
+  printf '%s\n' data/release_contract.rds data/source_receipt.json data/site_index.rds \
+    data/cross_site.rds data/search_index.rds data-sample/demo.rds
+} | LC_ALL=C sort)
+actual_data=$(git ls-files -- data data-sample | LC_ALL=C sort)
+if [[ "$actual_data" != "$expected_data" ]]; then
+  echo "The committed data files differ from the publication allowlist:" >&2
+  diff <(printf '%s\n' "$expected_data") <(printf '%s\n' "$actual_data") >&2 || true
+  exit 1
+fi
+echo "data inventory ok: $(printf '%s\n' "$actual_data" | wc -l | tr -d ' ') files match the publication allowlist"
+
 # The committed site index, cross-site index, search index and demo bundle
 # must be what the committed site bundles produce.
 Rscript --vanilla scripts/check_derived_drift.R
