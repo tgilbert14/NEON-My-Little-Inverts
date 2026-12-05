@@ -1189,30 +1189,40 @@ server <- function(input, output, session) {
       ))
   })
 
+  # Collection density per taxon (individuals per m²), not the summed count:
+  # a summed count grows with the number of samples in the stratum, so a bout
+  # with 8 samples outranked the same density in a bout with 3. The sum stays
+  # in the CSV under a name that carries its denominator.
   output$taxonCountPlot <- renderPlotly({
     shape <- taxon_chart_shape("taxonCountPlot")
     taxa <- selected_taxa()
     if (!nrow(taxa)) return(note_plot("No positive taxon records in this stratum."))
+    taxa <- inv_taxon_density_rows(taxa)
+    if (!nrow(taxa)) return(note_plot(
+      "No sample in this stratum has a usable area, so no density is shown."
+    ))
     n_total <- nrow(taxa)
-    taxa <- taxa[order(-num(taxa$total_estimated_count)), , drop = FALSE]
     taxa <- head(taxa, shape$n)
-    taxa$hover_label <- taxa$taxon_label
+    taxa$hover_label <- sprintf(
+      "%s<br>in %s of %s count-eligible samples<br>density over %s samples with a usable area",
+      taxa$taxon_label, inv_value(taxa$n_samples_present),
+      inv_value(taxa$n_count_eligible_samples),
+      inv_value(taxa$n_density_eligible_samples)
+    )
     axis_labels <- taxon_axis_labels(taxa$taxon_label, shape$narrow)
     taxa$taxon_label <- factor(axis_labels, levels = rev(axis_labels))
     plotly::plot_ly(
-      taxa, x = ~total_estimated_count, y = ~taxon_label,
+      taxa, x = ~mean_sample_density_m2, y = ~taxon_label,
       type = "bar", orientation = "h", marker = list(color = DDL$gold),
-      customdata = ~n_count_eligible_samples,
       text = ~hover_label, textposition = "none",
       hovertemplate = paste0(
-        "%{text}<br>expanded count sum %{x:,.1f}<br>",
-        "count-eligible denominator = %{customdata}<br>",
-        "collection record, not a population count<extra></extra>"
+        "%{text}<br>mean %{x:,.1f} individuals / m²<br>",
+        "collection density, not a population estimate<extra></extra>"
       )
     ) %>%
       plotly_theme(legend = FALSE, left = 220L) %>%
       taxon_chart_layout(n_total, nrow(taxa), shape$narrow, list(
-        title = "Expanded laboratory count sum", rangemode = "tozero"
+        title = "Mean density (individuals / m²)", rangemode = "tozero"
       ))
   })
 
@@ -1222,16 +1232,15 @@ server <- function(input, output, session) {
       "scientificName", "taxonRank", "acceptedTaxonID", "order", "family",
       "is_ept", "order_classified", "n_count_eligible_samples",
       "n_density_eligible_samples", "n_samples_present", "support_pct",
-      "total_estimated_count", "mean_sample_density_m2",
-      "median_sample_density_m2"
+      "mean_sample_density_m2", "median_sample_density_m2"
     )
     taxa[, keep, drop = FALSE]
   })
   output$taxaTable <- DT::renderDT(dt(taxa_display(), page_length = 12L))
   output$taxaCsv <- downloadHandler(
     filename = function() inv_safe_filename(rv$site %||% "site", "taxon-stratum"),
-    content = function(file) write.csv(taxa_display(), file, row.names = FALSE,
-                                       na = "")
+    content = function(file) write.csv(inv_taxa_csv(selected_taxa()), file,
+                                       row.names = FALSE, na = "")
   )
 
   # ---- network effort and records ---------------------------------------

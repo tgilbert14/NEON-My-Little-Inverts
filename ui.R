@@ -303,8 +303,11 @@ ui <- bslib::page_fillable(
           ),
           card(
             full_screen = TRUE,
-            card_head("123", "Expanded laboratory counts by taxon"),
-            spin(plotlyOutput("taxonCountPlot", height = "560px"))
+            card_head("rulers", "Collection density by taxon"),
+            spin(plotlyOutput("taxonCountPlot", height = "560px")),
+            p(class = "chart-caption",
+              "Mean individuals per m² over the stratum's samples with a usable area, counting a sample without the taxon as zero. ",
+              sampled_link("howSampledTaxa"))
           )
         ),
         card(
