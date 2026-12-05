@@ -53,6 +53,7 @@ add_suite_basemap <- function(map, basemap = "light_all", noWrap = FALSE) {
 
 source("R/site_metadata.R", local = FALSE)
 source("R/inv_helpers.R",   local = FALSE)
+source("R/sampling_notes.R", local = FALSE)
 source("R/report_pdf.R",    local = FALSE)
 
 NEON_DPID <- "DP1.20120.001"   # Macroinvertebrate collection
@@ -375,6 +376,10 @@ info_pop <- function(title, ..., placement = "auto")
   bslib::popover(tags$span(class = "info-dot", `aria-label` = paste("About:", title),
                            bsicons::bs_icon("info-circle", a11y = "deco")),
                  ..., title = title, placement = placement)
+# The one link to the "How this site was sampled" dialog. It ends the caption
+# under every effort-sensitive chart; R/sampling_notes.R holds what it shows.
+sampled_link <- function(id)
+  actionLink(id, "How this site was sampled", class = "sampled-link")
 insight_banner <- function(icon, ..., tone = "navy")
   div(class = paste("chart-insight", paste0("ci-", tone)), bsicons::bs_icon(icon), div(class = "ci-text", ...))
 glow_badge <- function(label, color = "#0e8f9c", glow = color)

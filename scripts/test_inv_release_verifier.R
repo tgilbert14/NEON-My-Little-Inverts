@@ -442,7 +442,10 @@ tiny_expected_taxa <- inv_release_expected_raw_taxa(
 )
 expect_true(
   inv_release_frame_equal(
-    inv_release_sort_frame(tiny_science$opportunities, "opportunity_id"),
+    inv_release_sort_frame(
+      tiny_science$opportunities[, INV_RELEASE_OPPORTUNITY_COLUMNS, drop = FALSE],
+      "opportunity_id"
+    ),
     inv_release_sort_frame(tiny_expected_opportunities, "opportunity_id")
   ) &&
     inv_release_frame_equal(tiny_science$taxon_strata, tiny_expected_taxa) &&
@@ -484,6 +487,60 @@ expect_true(
     is.na(sample_overflow_opportunity$total_estimated_count),
   "finite taxon groups whose sample sum overflows are explicitly quarantined"
 )
+
+# 2026-12 effort pass: the lab-effort columns (animals identified, share of the
+# sample sorted). A release carries both after the base schema, or neither.
+expect_true(
+  inv_release_opportunity_schema_ok(INV_RELEASE_OPPORTUNITY_COLUMNS) &&
+    inv_release_opportunity_schema_ok(c(
+      INV_RELEASE_OPPORTUNITY_COLUMNS, INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS
+    )) &&
+    !inv_release_opportunity_schema_ok(c(
+      INV_RELEASE_OPPORTUNITY_COLUMNS, "n_individuals_identified"
+    )) &&
+    !inv_release_opportunity_schema_ok(c(
+      INV_RELEASE_OPPORTUNITY_COLUMNS,
+      rev(INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS)
+    )),
+  "opportunity schema is the base set, or the base set plus both lab-effort columns"
+)
+tiny_lab <- inv_release_raw_lab_effort(tiny_science$opportunities,
+                                       tiny_taxonomy, tiny_per)
+expect_true(
+  inv_release_vector_equal(tiny_science$opportunities$n_individuals_identified,
+                           tiny_lab$n_individuals_identified) &&
+    inv_release_vector_equal(tiny_science$opportunities$subsample_percent,
+                             tiny_lab$subsample_percent),
+  "science and independent verifier agree on lab effort per sample"
+)
+lab_fixture <- tiny_science$opportunities
+lab_fixture$count_eligible <- TRUE
+lab_fixture$total_estimated_count <- 10
+lab_fixture$n_individuals_identified <- 4L
+lab_fixture$subsample_percent <- 50
+expect_true(isTRUE(inv_release_assert_lab_effort(lab_fixture, "TINY")),
+            "in-domain lab effort passes the bundle-only checks")
+for (case in list(
+  list(column = "n_individuals_identified", value = 11L,
+       pattern = "exceeds the sample's expanded total"),
+  list(column = "n_individuals_identified", value = 2.5,
+       pattern = "not a whole, nonnegative count"),
+  list(column = "subsample_percent", value = 0,
+       pattern = "outside \\(0, 100\\]"),
+  list(column = "subsample_percent", value = 150,
+       pattern = "outside \\(0, 100\\]")
+)) {
+  tampered <- lab_fixture
+  tampered[[case$column]][[1L]] <- case$value
+  expect_error(inv_release_assert_lab_effort(tampered, "TINY"), case$pattern,
+               sprintf("lab-effort domain check rejects %s = %s",
+                       case$column, case$value))
+}
+off_denominator <- lab_fixture
+off_denominator$count_eligible[[1L]] <- FALSE
+expect_error(inv_release_assert_lab_effort(off_denominator, "TINY"),
+             "not count-eligible",
+             "lab effort is rejected on a sample off the count denominator")
 
 copy_release <- function(label) {
   target <- file.path(temp_root, label)
@@ -932,6 +989,30 @@ expect_error(
   ),
   "raw-to-bundle complete opportunity projection differs",
   "raw authority rejects coordinated Hill/percent opportunity tamper"
+)
+
+bad_lab_effort <- rewrite_bundle(
+  "bad-lab-effort", "SYCA", function(bundle) {
+    rows <- which(bundle$opportunities$count_eligible &
+                    !is.na(bundle$opportunities$n_individuals_identified) &
+                    bundle$opportunities$n_individuals_identified > 0L)
+    if (!length(rows)) stop("Fixture lacks a sample with animals identified")
+    row <- rows[[1L]]
+    bundle$opportunities$n_individuals_identified[[row]] <-
+      bundle$opportunities$n_individuals_identified[[row]] - 1L
+    bundle
+  }
+)
+expect_true(
+  identical(inv_verify_release_data(bad_lab_effort)$sites, 34L),
+  "an in-domain lab-effort tamper passes bundle-only checks"
+)
+expect_error(
+  inv_verify_release_against_source(
+    bad_lab_effort, artifact_path, receipt_path, production_exact = FALSE
+  ),
+  "raw-to-bundle lab effort",
+  "raw authority rejects a tampered animals-identified count"
 )
 
 bad_annotation <- rewrite_bundle(

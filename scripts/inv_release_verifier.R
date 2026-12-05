@@ -67,6 +67,13 @@ INV_RELEASE_OPPORTUNITY_COLUMNS <- c(
   "pct_ept_of_all_estimated_count",
   "pct_order_classified_estimated_count"
 )
+# Lab effort, written by the producer from the 2026-12 effort pass on: the
+# animals identified in each sample and the share of the sample sorted. A
+# release carries both after the base columns, or neither (bundles built
+# before the change).
+INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS <- c(
+  "n_individuals_identified", "subsample_percent"
+)
 INV_RELEASE_EVENT_COLUMNS <- c(
   "stratum_key", "siteID", "eventID", "aquaticSiteType", "habitatType",
   "samplerType", "collectDate_min", "collectDate_max", "n_opportunities",
@@ -2432,11 +2439,83 @@ inv_release_reconcile_taxa <- function(opportunities, events, taxa, site) {
   invisible(TRUE)
 }
 
+inv_release_opportunity_schema_ok <- function(columns) {
+  identical(columns, INV_RELEASE_OPPORTUNITY_COLUMNS) ||
+    identical(columns, c(INV_RELEASE_OPPORTUNITY_COLUMNS,
+                         INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS))
+}
+
+inv_release_has_lab_effort <- function(opportunities) {
+  all(INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS %in% names(opportunities))
+}
+
+# Domain checks on the lab-effort columns: set only on count-eligible
+# samples, a whole number of animals no larger than the expanded total, and a
+# sorted share in (0, 100].
+inv_release_assert_lab_effort <- function(opportunities, site) {
+  eligible <- as.logical(opportunities$count_eligible) %in% TRUE
+  identified <- inv_release_num(opportunities$n_individuals_identified)
+  percent <- inv_release_num(opportunities$subsample_percent)
+  total <- inv_release_num(opportunities$total_estimated_count)
+  inv_release_assert(
+    all(is.na(identified[!eligible])) && all(is.na(percent[!eligible])),
+    "%s lab-effort columns are set on a sample that is not count-eligible",
+    site
+  )
+  known <- !is.na(identified)
+  inv_release_assert(
+    all(is.finite(identified[known]) & identified[known] >= 0 &
+          identified[known] == round(identified[known])),
+    "%s n_individuals_identified is not a whole, nonnegative count", site
+  )
+  both <- known & is.finite(total)
+  inv_release_assert(
+    all(identified[both] <=
+          total[both] + sqrt(.Machine$double.eps) * pmax(1, total[both])),
+    "%s n_individuals_identified exceeds the sample's expanded total", site
+  )
+  stated <- !is.na(percent)
+  inv_release_assert(
+    all(is.finite(percent[stated]) & percent[stated] > 0 &
+          percent[stated] <= 100),
+    "%s subsample_percent is outside (0, 100]", site
+  )
+  invisible(TRUE)
+}
+
+# The same two columns recomputed from the raw taxonomy and per-sample tables.
+inv_release_raw_lab_effort <- function(opportunities, taxonomy, per_sample) {
+  key <- as.character(opportunities$sample_key)
+  eligible <- as.logical(opportunities$count_eligible) %in% TRUE
+  tax_key <- inv_release_pair_key(taxonomy$sampleID, taxonomy$sampleCode)
+  count <- inv_release_num(taxonomy$individualCount)
+  whole <- is.finite(count) & count >= 0 &
+    abs(count - round(count)) < sqrt(.Machine$double.eps)
+  identified <- rep(NA_real_, length(key))
+  if (length(tax_key)) {
+    sums <- tapply(ifelse(whole, count, 0), tax_key, sum)
+    broken <- tapply(!whole, tax_key, any)
+    identified <- as.numeric(sums[key])
+    identified[as.logical(broken[key]) %in% TRUE] <- NA_real_
+  }
+  identified[!eligible] <- NA_real_
+  percent <- rep(NA_real_, length(key))
+  if (nrow(per_sample) && "subsamplePercent" %in% names(per_sample)) {
+    per_key <- inv_release_pair_key(per_sample$sampleID, per_sample$sampleCode)
+    percent <- inv_release_num(per_sample$subsamplePercent)[match(key, per_key)]
+  }
+  percent[!(is.finite(percent) & percent > 0 & percent <= 100)] <- NA_real_
+  percent[!eligible] <- NA_real_
+  list(n_individuals_identified = identified, subsample_percent = percent)
+}
+
 inv_release_reconcile_bundle <- function(bundle, site) {
   opportunities <- bundle$opportunities
-  inv_release_assert(identical(names(opportunities),
-                               INV_RELEASE_OPPORTUNITY_COLUMNS),
+  inv_release_assert(inv_release_opportunity_schema_ok(names(opportunities)),
                      "%s opportunity columns differ from the exact schema", site)
+  if (inv_release_has_lab_effort(opportunities)) {
+    inv_release_assert_lab_effort(opportunities, site)
+  }
   events <- bundle$event_strata
   taxa <- bundle$taxon_strata
   summary <- bundle$site_summary
@@ -4196,8 +4275,26 @@ inv_verify_release_against_source <- function(root, artifact_path,
   expected_raw_opportunities <- inv_release_raw_expected_opportunities(
     collection, analysis_per_sample, collapsed
   )
+  # Lab effort, when the bundles carry it, recomputed from the raw tables
+  # before they are released.
+  expected_lab_effort <- if (inv_release_has_lab_effort(opportunities)) {
+    inv_release_raw_lab_effort(opportunities, analysis_taxonomy,
+                               analysis_per_sample)
+  } else NULL
   rm(analysis_taxonomy, analysis_per_sample)
   invisible(gc())
+  if (!is.null(expected_lab_effort)) {
+    inv_release_assert(
+      inv_release_vector_equal(opportunities$n_individuals_identified,
+                               expected_lab_effort$n_individuals_identified) &&
+        inv_release_vector_equal(opportunities$subsample_percent,
+                                 expected_lab_effort$subsample_percent),
+      paste0(
+        "raw-to-bundle lab effort (animals identified, subsample percent) ",
+        "differs from its independently recomputed values"
+      )
+    )
+  }
   expected_raw_opportunities <- inv_release_sort_frame(
     expected_raw_opportunities, "opportunity_id"
   )

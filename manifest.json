@@ -3218,25 +3218,28 @@
       "checksum": "aed1f762810e7e251d4d4afc9ba77c5b"
     },
     "global.R": {
-      "checksum": "e70fb48a8372e045a22ae6d8e548d0ed"
+      "checksum": "f2e85f91363246ef4d88cf91dfbbe750"
     },
     "R/inv_helpers.R": {
-      "checksum": "d7534612ea0d972167d52f903531bfe7"
+      "checksum": "b4dd5960ba08be6c0b59044997fe1aeb"
     },
     "R/report_pdf.R": {
-      "checksum": "3dacd23ca753d3c3f86555a4392b2715"
+      "checksum": "05ce4553008bbdddacd8b8979809f099"
+    },
+    "R/sampling_notes.R": {
+      "checksum": "2eb289db3dd0a3230f0d35c52727fd16"
     },
     "R/site_metadata.R": {
       "checksum": "014972d4e53af63d387cb2323688d674"
     },
     "release/production-identity.json": {
-      "checksum": "79aa15a9a3617ba8922dcfa71cc5546e"
+      "checksum": "db9efe7522387242e6aedc53ac382a19"
     },
     "server.R": {
-      "checksum": "ca44722c5196dbba8f36c883b67c2313"
+      "checksum": "d0f4ad8fef3c868a7367ca24826ac45a"
     },
     "ui.R": {
-      "checksum": "b3deb19f26c4f56c7e3f4036d36035e4"
+      "checksum": "af31a4cd29b372156a70a79ef7e87a78"
     },
     "www/app.js": {
       "checksum": "d80c3fc19765780c56782000c5e70aec"
@@ -3251,7 +3254,7 @@
       "checksum": "e1acfd9d3aca6a89642dc5a076562e96"
     },
     "www/inverts.css": {
-      "checksum": "ca4a6b7618d2754418493a5975c9f376"
+      "checksum": "0c70206489c70828673cbf683cd475bb"
     },
     "www/pincards.js": {
       "checksum": "f1a3092b489c3aedf9696ec51422c9e5"

@@ -274,6 +274,46 @@ sample with no taxonomy rows is a reported zero. Open for investigation: ten
 per-sample rows carry the `dataQF` value "AHTEST" with no NEON definition; they
 are shown as retained evidence and never used to exclude a row.
 
+## 2026-12 sampling-effort follow-up
+
+The December 2026 effort audit found no cut in replicates: the median bout has
+8 samples (5 + 3) in every year of `RELEASE-2026`, and nearly every value is
+already per sample or per square metre inside one exact stratum. The effort
+risks here are sampler swaps, STREON double reaches and changes in
+identification resolution. What changed, with the numbers measured from the 34
+committed bundles (`scripts/check_loaded_app_contract.R` recomputes each one):
+
+1. The taxon chart inside one stratum shows mean collection density per m² in
+   place of the summed expanded count, which grows with the number of samples.
+   MCRA *Baetis* in step pools went from a sum of 14 to 116 (8.3 times) between
+   2021-04-14 (3 samples) and 2023-06-06 (8 samples); as density it went from
+   50.2 to 155.9 per m² (3.1 times). The sum stays in the taxon CSV as
+   `sum_expanded_count_over_n_count_eligible_samples`.
+2. "Taxa recorded" carries its years on the hero tile, PDF and narrative
+   ("taxa recorded, 2017 to 2024" at SYCA), with the pooling sentence one click
+   away; the site summary CSV adds `taxa_recorded_years`.
+3. Both stratum series carry dated marks (October 2018 taxonomic standard; 2020
+   COVID-19 band, shown at the 16 sites whose bundle has a logistics
+   cancellation in it; 2023 second lab, after which the species-rank share fell
+   at 27 of 34 sites) and break at missed bouts, so 2019 is never joined to
+   2021.
+4. STREON-reach samples are counted from the sampleID prefix: CUPE May 2015,
+   KING and WALK July 2015 (8 of 16 each) and MAYF November 2014 (3 of 11; the
+   audit dated it 2015).
+5. A habitat sampled with more than one sampler names each sampler and its
+   years (21 of 34 sites).
+6. The producer will write `n_individuals_identified` and `subsample_percent`
+   from the next refresh, and the release verifier recomputes both from raw;
+   the committed bundles do not carry them and the app works without them. No
+   rarefaction.
+
+No eligibility rule, denominator or committed bundle changed. Deferred: the
+OKSR and TOOK COVID-19 quarantine into 2022 (issue 68016), the 2018 protocol
+revisions C and D, habitat labels that move between riffle, pool and step pool
+(MCRA, SYCA), the 2026 bout-window change (outside this release), and any
+rarefaction or distinct-taxa estimate. The large-woody-debris kicknet samples at
+BLWA and TOMB keep their existing NEON flag marking, as the audit advised.
+
 ## Production closure gates
 
 Candidate readiness is not production proof. Operational closure status is

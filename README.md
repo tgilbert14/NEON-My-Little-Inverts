@@ -36,16 +36,20 @@ default, SRER, is a dry-land site with no aquatic sampling.
 
 3. **Compare like with like.** On **Event strata**, pick one water type,
    habitat, and sampler; each point is then one collection event sampled that
-   way. Hover a point for its sample counts, or tap it to pin a card.
+   way. Hover a point for its sample counts, or tap it to pin a card. Dashed
+   lines and light bands mark dated changes in how NEON sampled and identified
+   (October 2018, 2020, 2023), the line breaks where a bout was missed, and
+   **How this site was sampled** under each chart opens the site's effort by
+   year with each note and its source.
 
-   ![Event strata for SYCA stream riffles sampled with a Surber sampler: denominator cards, mean density by event with standard-error bars, and the EPT share by event](assets/walkthrough-03-event-strata.jpg)
+   ![Event strata for SYCA stream riffles sampled with a Surber sampler: denominator cards, mean density by event with standard-error bars, and the EPT share by event, each with the 2020 COVID band, the 2023 second-lab line and a break at every missed bout](assets/walkthrough-03-event-strata.jpg)
 
 4. **Look inside one stratum.** On **Taxon records**, choose one event, water
    type, habitat, and sampler. The bars show the share of count-eligible
-   samples each taxon turned up in and its summed laboratory count; the table
-   below lists every taxon.
+   samples each taxon turned up in and its mean collection density per square
+   metre; the table below lists every taxon.
 
-   ![Taxon records for one SYCA stratum: sample support and expanded laboratory counts for the top 24 of 25 taxa, each name with its identification rank](assets/walkthrough-04-taxon-records.jpg)
+   ![Taxon records for one SYCA stratum: sample support and mean collection density per square metre for the top 24 of 25 taxa, each name with its identification rank](assets/walkthrough-04-taxon-records.jpg)
 
 5. **Compare effort across the network.** **Network effort** plots any two
    effort or record counts for all 34 sites. It compares how much was sampled,
@@ -67,8 +71,13 @@ default, SRER, is a dry-land site with no aquatic sampling.
 - **Event strata.** Density and EPT composition by event, only after water
   type, habitat, and sampler are fixed. Density points resting on fewer than
   three samples are grey; diamonds mark points where NEON flagged a sample.
-- **Taxon records.** Sample support and expanded laboratory counts inside one
-  exact stratum, with each name's identification rank and EPT membership.
+- **Taxon records.** Sample support and mean collection density per m² inside
+  one exact stratum, with each name's identification rank and EPT membership.
+- **How each site was sampled.** Effort by year (bouts, samples planned, not
+  taken, counted) and dated notes with sources: the October 2018 taxonomic
+  standard, 2020 COVID-19 cancellations, the 2023 second lab, STREON-reach
+  samples and sampler swaps. The same notes mark both stratum series and go into
+  the PDF report and the event-strata CSV.
 - **Network effort.** Opportunity, event, sample-eligibility, processing-status,
   and record counts for all 34 sites, with no biological ranking. A taxon search
   lists every exact stratum where a positive count of that name was recorded.
@@ -96,12 +105,12 @@ notes. Every value keeps its exact grain:
 | Count-eligible samples | Processed samples with usable expanded counts. | Count and density eligibility are separate contracts. |
 | Density-eligible samples | Count-eligible samples with usable benthic area. | Missing area does not erase count or occurrence records. |
 | Collection events | Distinct NEON collection events among records that sit in an exact quantitative stratum. | Records outside a stratum stay in the ledger. |
-| Mixed-rank taxa recorded | Positive-count accepted taxon identities. | Mixed-rank taxa recorded; not species richness or estimated true richness. A family can appear beside its own genera. |
+| Taxa recorded, first to last year | Positive-count accepted taxon identities over the years named on the tile. | Pooled over those years, all habitats and samplers, and mixed identification ranks; it grows with the number of samples and years, so it is not richness. A family can appear beside its own genera. |
 | Mean sample density (per m²) | Arithmetic mean of sample densities among density-eligible samples in one exact stratum. | Descriptive collection density; not a population estimate. Error bars are one sample standard error when at least two samples have a usable density; they are not population uncertainty. |
 | EPT share | Mean sample EPT expanded-count share; all positive counts, including unknown order, remain in the denominator. | Descriptive only, never a water-quality score. |
 | Assigned to an order | Mean share of positive expanded counts whose order is recorded. | A classification-support diagnostic for the EPT and order summaries. |
 | Taxon support | Positive-count samples divided by count-eligible samples for one taxon in one exact stratum; eligible samples without the taxon are zero-filled. | Processed samples with no taxonomy are unknown and excluded, not verified absences. |
-| Expanded laboratory count sum | Expanded laboratory count summed over count-eligible samples in one exact stratum. | Not a population count. |
+| Taxon collection density (per m²) | Mean individuals per m² over the samples with a usable area in one exact stratum, a sample without the taxon counted as zero. | Collection density, not a population estimate. The summed expanded count is in the taxon CSV only, as `sum_expanded_count_over_n_count_eligible_samples`, because a sum grows with the number of samples. |
 | Reported zero | A usable expanded laboratory count reported as zero. | Not a field-verified absence. |
 | Unavailable | Unavailable or inapplicable under the stated denominator. | Never silently converted to zero. |
 

@@ -403,6 +403,84 @@ server <- function(input, output, session) {
     ))
   })
 
+  # ---- how this site was sampled ------------------------------------------
+  # One dialog, reached from every effort-sensitive chart: the effort spent at
+  # this site each year (measured from the ledger) and its dated notes from
+  # R/sampling_notes.R.
+  site_notes <- reactive({
+    req(rv$bundle, rv$site)
+    sampling_notes_for(rv$site, rv$bundle)
+  })
+
+  show_sampling_modal <- function() {
+    req(rv$bundle, rv$site)
+    effort <- sampling_effort_by_year(rv$opportunities)
+    notes <- site_notes()
+    showModal(modalDialog(
+      title = sprintf("How %s was sampled", rv$site),
+      easyClose = TRUE, size = "l",
+      p(class = "sampling-intro", paste(
+        "Effort at this site each year, counted from the field records in this",
+        "release. A bout is one collection visit. Planned samples are the ones",
+        "the design called for, missed ones were not taken, and counted ones have",
+        "a usable laboratory count. Special collections outside the bout design (grab,",
+        "bryozoan or macroalgae samples) are left out."
+      )),
+      div(
+        class = "sampling-effort-wrap",
+        tags$table(
+          class = "table table-sm sampling-effort",
+          tags$thead(tags$tr(lapply(names(effort), function(x) {
+            tags$th(scope = "col", x)
+          }))),
+          tags$tbody(lapply(seq_len(nrow(effort)), function(i) {
+            tags$tr(lapply(names(effort), function(column) {
+              value <- effort[[column]][[i]]
+              if (identical(column, "Year")) tags$th(scope = "row", value) else
+                tags$td(inv_value(value))
+            }))
+          }))
+        )
+      ),
+      h5(class = "sampling-notes-title", "What changed, and when"),
+      tags$ul(
+        class = "sampling-notes",
+        lapply(seq_len(nrow(notes)), function(i) {
+          tags$li(
+            tags$b(paste0(notes$label[[i]], ".")),
+            tags$span(paste0(" ", notes$text[[i]], " ")),
+            tags$a(href = notes$source_url[[i]], target = "_blank",
+                   rel = "noopener", class = "sampling-source",
+                   notes$source_label[[i]])
+          )
+        })
+      ),
+      footer = tagList(
+        downloadLink("samplingNotesCsv",
+                     tagList(bs_icon("file-earmark-spreadsheet"),
+                             " these notes (CSV)"),
+                     class = "sampling-notes-csv"),
+        modalButton("Close")
+      )
+    ))
+  }
+  for (link_id in c("howSampledTimeline", "howSampledDensity",
+                    "howSampledComposition", "howSampledTaxa")) {
+    local({
+      id <- link_id
+      observeEvent(input[[id]], show_sampling_modal(), ignoreInit = TRUE)
+    })
+  }
+  output$samplingNotesCsv <- downloadHandler(
+    filename = function() inv_safe_filename(rv$site %||% "site", "sampling-notes"),
+    content = function(file) {
+      notes <- site_notes()
+      notes$start <- format(notes$start, "%Y-%m-%d")
+      notes$end <- format(notes$end, "%Y-%m-%d")
+      write.csv(notes, file, row.names = FALSE, na = "")
+    }
+  )
+
   observeEvent(input$goStrata, nav_select("tabs", "strata"))
   observeEvent(input$goTaxa, nav_select("tabs", "taxa"))
   observeEvent(input$goNetwork, nav_select("tabs", "network"))
@@ -412,9 +490,15 @@ server <- function(input, output, session) {
   output$heroStats <- renderUI({
     meta <- rv$meta
     if (is.null(meta)) return(NULL)
-    hero <- function(value, label, icon, tone = "navy") {
+    # `years` joins the label ("taxa recorded, 2014 to 2024"); `note` puts the
+    # tile's caveat one tap away instead of on the tile.
+    hero <- function(value, label, icon, tone = "navy", years = NULL,
+                     note = NULL) {
       value <- num(value)
       missing <- length(value) != 1L || !is.finite(value)
+      shown <- if (length(years) == 1L && !is.na(years)) {
+        paste0(label, ", ", years)
+      } else label
       div(
         class = paste0("hero-stat hero-", tone,
                        if (missing) " hero-grayed" else ""),
@@ -422,10 +506,15 @@ server <- function(input, output, session) {
         div(
           if (missing) div(class = "hs-v", "n/a") else
             div(class = "hs-v count-up", `data-target` = value, "0"),
-          div(class = "hs-l", label)
+          # The info dot sits beside .hs-l, not inside it, so the label's
+          # text is the label alone (the post-deploy probe reads it).
+          if (is.null(note)) div(class = "hs-l", shown) else
+            div(class = "hs-lrow", div(class = "hs-l", shown),
+                info_pop(shown, p(note), placement = "bottom"))
         )
       )
     }
+    taxa_years <- inv_taxa_recorded_years(rv$taxa, rv$strata)
     div(
       class = "hero-band",
       div(
@@ -445,7 +534,8 @@ server <- function(input, output, session) {
         hero(meta$n_opportunities, "field opportunities", "clipboard-data"),
         hero(meta$n_count_samples, "count-eligible", "check2-square", "terra"),
         hero(meta$n_density_samples, "density-eligible", "rulers", "pine"),
-        hero(meta$n_taxa_recorded, "mixed-rank taxa recorded", "bug-fill", "gold"),
+        hero(meta$n_taxa_recorded, "taxa recorded", "bug-fill", "gold",
+             years = taxa_years, note = inv_taxa_recorded_sentence(taxa_years)),
         hero(meta$n_events, "collection events", "calendar3")
       )
     )
@@ -539,12 +629,12 @@ server <- function(input, output, session) {
     div(
       class = "denominator-note compact-note", bs_icon("info-circle"),
       tags$span(if (missing_date > 0L) sprintf(
-        "%s opportunities are shown. %s have no usable collection date and remain in a separate category.",
+        "%s opportunities are shown. %s have no usable collection date and remain in a separate category. ",
         inv_value(nrow(rv$opportunities)), inv_value(missing_date)
       ) else sprintf(
-        "All %s opportunities are shown; every one has a usable collection date.",
+        "All %s opportunities are shown; every one has a usable collection date. ",
         inv_value(nrow(rv$opportunities))
-      ))
+      ), sampled_link("howSampledTimeline"))
     )
   })
 
@@ -573,7 +663,15 @@ server <- function(input, output, session) {
         inv_value(rv$meta$n_unstratifiable)
       ))),
       tags$li(HTML(sprintf(
-        "The record contains <b>%s taxa recorded</b> at mixed identification ranks; a family can appear beside its own genera. Ranks present: %s.",
+        paste(
+          "%s the record contains <b>%s taxa recorded</b>, pooled over all habitats and samplers at mixed identification ranks, so a family can appear beside its own genera.",
+          "The count grows with the number of samples and years, so it is not richness. Ranks present: %s."
+        ),
+        local({
+          span <- inv_taxa_recorded_years(rv$taxa, rv$strata)
+          if (is.na(span)) "Across all years" else
+            paste("From", htmltools::htmlEscape(span))
+        }),
         inv_value(rv$meta$n_taxa_recorded), htmltools::htmlEscape(rank_text)
       ))),
       tags$li(paste(
@@ -696,6 +794,11 @@ server <- function(input, output, session) {
     )
   })
 
+  # A long hover sentence, escaped and broken into lines that stay inside the chart.
+  hover_wrap <- function(x, width = 58L) vapply(as.character(x), function(s)
+    paste(htmltools::htmlEscape(strwrap(s, width = width)), collapse = "<br>"),
+    character(1), USE.NAMES = FALSE)
+
   # Hover and pin-card lines for NEON field flags at one chart's points.
   field_flag_lines <- function(flag_n, flag_values, legacy_n, denominator) {
     list(
@@ -740,6 +843,8 @@ server <- function(input, output, session) {
 
   output$stratumDenominators <- renderUI({
     strata <- selected_strata()
+    swap <- inv_sampler_swap_sentence(rv$strata, input$stratumAquaticType,
+                                      input$stratumHabitat)
     div(
       class = "denominator-grid",
       div(class = "denominator-card",
@@ -756,9 +861,52 @@ server <- function(input, output, session) {
           span(" density-eligible samples")),
       div(class = "denominator-explain",
           bs_icon("info-circle"),
-          "Totals summarize the selected method family across events; plotted values remain one exact event-stratum per point.")
+          "Totals summarize the selected method family across events; plotted values remain one exact event-stratum per point."),
+      if (!is.null(swap)) div(class = "denominator-explain sampler-swap",
+                              bs_icon("info-circle"), swap)
     )
   })
+
+  # ---- shared by the two stratum series -----------------------------------
+  # A line stops at a bout this stratum has no point for, so 2019 is never
+  # joined to 2021, and the dated notes from R/sampling_notes.R are drawn on
+  # the time axis: a dashed line for a change, a light band for a gap.
+  site_events <- reactive({
+    req(rv$opportunities)
+    inv_site_events(rv$opportunities)
+  })
+  streon_by_stratum <- reactive({
+    req(rv$opportunities)
+    inv_streon_by_stratum(rv$opportunities)
+  })
+  streon_text <- function(data) {
+    counts <- streon_by_stratum()
+    n <- if (length(counts)) unname(counts[as.character(data$stratum_key)]) else
+      rep(NA_integer_, nrow(data))
+    ifelse(!is.na(n) & n > 0L, sprintf(
+      "%d of %d samples from the STREON reach, the downstream 500 m",
+      as.integer(n), as.integer(num(data$n_opportunities))
+    ), "")
+  }
+  with_series_breaks <- function(data) {
+    breaks <- inv_series_break_dates(data$plot_date, data$eventID, site_events())
+    inv_insert_series_breaks(data, breaks)
+  }
+  series_axis <- function(dates, output_id, margin_right = 30) {
+    dates <- dates[!is.na(dates)]
+    data_range <- range(dates)
+    pad <- max(45, round(as.numeric(diff(data_range)) * 0.03))
+    x_range <- c(data_range[[1L]] - pad, data_range[[2L]] + pad)
+    width <- session$clientData[[paste0("output_", output_id, "_width")]]
+    marks <- inv_effort_marks(
+      site_notes(), x_range, data_range = data_range,
+      width_px = if (is.numeric(width) && length(width) == 1L) width else NA_real_,
+      dark = is_dark(), margin_right = margin_right
+    )
+    marks$x_range <- format(x_range, "%Y-%m-%d")
+    marks$headroom <- inv_marks_headroom(marks$rows)
+    marks
+  }
 
   output$stratumDensityPlot <- renderPlotly({
     strata <- selected_strata()
@@ -777,6 +925,7 @@ server <- function(input, output, session) {
     small_text <- ifelse(n_density %in% 1L, "one sample, no error bar",
                          ifelse(n_density %in% 2L,
                                 "two samples, the error bar is unreliable", ""))
+    streon <- streon_text(data)
     data$hover <- paste0(
       sprintf(
         paste0("%s<br>%s · %s · %s<br>",
@@ -787,8 +936,9 @@ server <- function(input, output, session) {
         data$n_count_samples, data$n_opportunities
       ),
       ifelse(nzchar(small_text), paste0("<br>", small_text), ""),
-      ifelse(nzchar(flag_text), paste0("<br>", htmltools::htmlEscape(flag_text)), ""),
-      ifelse(nzchar(legacy_text), paste0("<br>", htmltools::htmlEscape(legacy_text)), "")
+      ifelse(nzchar(streon), paste0("<br>", streon), ""),
+      ifelse(nzchar(flag_text), paste0("<br>", hover_wrap(flag_text)), ""),
+      ifelse(nzchar(legacy_text), paste0("<br>", hover_wrap(legacy_text)), "")
     )
     se <- num(data$se_sample_density_m2)
     mean_density <- num(data$mean_sample_density_m2)
@@ -798,28 +948,48 @@ server <- function(input, output, session) {
       ifelse(is.finite(se),
              sprintf("Mean density %.1f /m² (SE %.1f)", mean_density, se),
              sprintf("Mean density %.1f /m²", mean_density)),
-      sprintf("n density = %d", n_density), small_text, flag_text, legacy_text
+      sprintf("n density = %d", n_density), small_text, streon, flag_text,
+      legacy_text
     )
+    data$marker_color <- ifelse(small_n, "#94a7ad", DDL$teal)
+    data$marker_symbol <- ifelse(flagged, "diamond", "circle")
+    data$marker_size <- ifelse(flagged, 12, 9)
+    axis <- series_axis(data$plot_date, "stratumDensityPlot")
+    data <- with_series_breaks(data)
+    gap <- is.na(data$eventID)
+    data$marker_color[gap] <- DDL$teal
+    data$marker_symbol[gap] <- "circle"
+    data$marker_size[gap] <- 9
+    se <- num(data$se_sample_density_m2)
+    top <- suppressWarnings(max(c(num(data$mean_sample_density_m2),
+                                  num(data$mean_sample_density_m2) +
+                                    ifelse(is.finite(se), se, 0)),
+                                na.rm = TRUE))
+    yaxis <- list(title = "Mean sample density (individuals / m²)",
+                  rangemode = "tozero")
+    if (axis$headroom > 0 && is.finite(top) && top > 0) {
+      yaxis$range <- c(0, top * 1.04 / (1 - axis$headroom))
+    }
     plotly::plot_ly(
       data, x = ~plot_date, y = ~mean_sample_density_m2,
       type = "scatter", mode = "lines+markers", text = ~hover,
       customdata = ~card,
       hovertemplate = "%{text}<extra></extra>",
       line = list(color = DDL$teal, width = 2),
-      marker = list(color = ifelse(small_n, "#94a7ad", DDL$teal),
-                    symbol = ifelse(flagged, "diamond", "circle"),
-                    size = ifelse(flagged, 12, 9),
+      marker = list(color = data$marker_color,
+                    symbol = data$marker_symbol,
+                    size = data$marker_size,
                     line = list(color = "#ffffff", width = 1)),
       error_y = list(
-        type = "data", array = num(data$se_sample_density_m2),
+        type = "data", array = se,
         visible = TRUE, color = DDL$muted, thickness = 1.2
       )
     ) %>%
       plotly_theme(legend = FALSE) %>%
       plotly::layout(
-        xaxis = list(title = "Collection event date"),
-        yaxis = list(title = "Mean sample density (individuals / m²)",
-                     rangemode = "tozero"),
+        xaxis = list(title = "Collection event date", range = axis$x_range),
+        yaxis = yaxis,
+        shapes = axis$shapes, annotations = axis$annotations,
         showlegend = FALSE
       )
   })
@@ -841,10 +1011,12 @@ server <- function(input, output, session) {
     flag_text <- flag_lines$marked
     legacy_text <- flag_lines$legacy
     n_label <- sprintf("composition n = %d", n_composition)
+    streon <- streon_text(data)
     data$ept_hover <- paste0(
       n_label,
-      ifelse(nzchar(flag_text), paste0("<br>", htmltools::htmlEscape(flag_text)), ""),
-      ifelse(nzchar(legacy_text), paste0("<br>", htmltools::htmlEscape(legacy_text)), "")
+      ifelse(nzchar(streon), paste0("<br>", streon), ""),
+      ifelse(nzchar(flag_text), paste0("<br>", hover_wrap(flag_text)), ""),
+      ifelse(nzchar(legacy_text), paste0("<br>", hover_wrap(legacy_text)), "")
     )
     data$order_hover <- n_label
     ept <- num(data$mean_sample_pct_ept_of_all_estimated_count)
@@ -856,16 +1028,29 @@ server <- function(input, output, session) {
              "EPT share unavailable"),
       ifelse(is.finite(ordered), sprintf("Assigned to an order %.1f%%", ordered),
              "Assigned to an order: unavailable"),
-      n_label, flag_text, legacy_text
+      n_label, streon, flag_text, legacy_text
     )
+    data$marker_symbol <- ifelse(flagged, "diamond", "circle")
+    data$marker_size <- ifelse(flagged, 11, 7)
+    # The legend sits above the plot, so this chart keeps the wider right margin.
+    axis <- series_axis(data$plot_date, "stratumCompositionPlot", margin_right = 48)
+    data <- with_series_breaks(data)
+    gap <- is.na(data$eventID)
+    data$marker_symbol[gap] <- "circle"
+    data$marker_size[gap] <- 7
+    yaxis <- list(title = "Mean sample share", ticksuffix = "%", range = c(0, 100))
+    if (axis$headroom > 0) {
+      yaxis$range <- c(0, 102 / (1 - axis$headroom))
+      yaxis$tickvals <- c(0, 25, 50, 75, 100)
+    }
     plotly::plot_ly(data, x = ~plot_date) %>%
       plotly::add_trace(
         y = ~mean_sample_pct_ept_of_all_estimated_count,
         type = "scatter", mode = "lines+markers",
         name = "EPT share", line = list(color = DDL$teal, width = 2.5),
         marker = list(color = DDL$teal,
-                      symbol = ifelse(flagged, "diamond", "circle"),
-                      size = ifelse(flagged, 11, 7),
+                      symbol = data$marker_symbol,
+                      size = data$marker_size,
                       line = list(color = "#ffffff", width = 1)),
         text = ~ept_hover, customdata = ~card,
         hovertemplate = paste0(
@@ -885,9 +1070,9 @@ server <- function(input, output, session) {
       ) %>%
       plotly_theme() %>%
       plotly::layout(
-        xaxis = list(title = "Collection event date"),
-        yaxis = list(title = "Mean sample share", ticksuffix = "%",
-                     range = c(0, 100))
+        xaxis = list(title = "Collection event date", range = axis$x_range),
+        yaxis = yaxis,
+        shapes = axis$shapes, annotations = axis$annotations
       )
   })
 
@@ -903,7 +1088,23 @@ server <- function(input, output, session) {
       "mean_sample_pct_order_classified_estimated_count",
       "n_field_flagged", "field_dataQF_values"
     )
-    data[, keep, drop = FALSE]
+    out <- data[, keep, drop = FALSE]
+    # Taxa per sample rises with the number of animals the lab identified. A
+    # bundle written after the producer change carries that number; older
+    # bundles do not, and the table works the same without it.
+    identified <- inv_mean_identified_by_stratum(rv$opportunities)
+    if (length(identified)) {
+      out$mean_sample_individuals_identified <-
+        unname(identified[as.character(data$stratum_key)])
+    }
+    out$streon_reach_samples <- {
+      counts <- streon_by_stratum()
+      n <- if (length(counts)) unname(counts[as.character(data$stratum_key)]) else
+        rep(NA_integer_, nrow(data))
+      as.integer(ifelse(is.na(n), 0L, n))
+    }
+    out$sampling_notes <- inv_notes_on_dates(site_notes(), data$collectDate_min)
+    out
   })
 
   output$strataTable <- DT::renderDT(dt(strata_display(), page_length = 10L))
@@ -1015,30 +1216,40 @@ server <- function(input, output, session) {
       ))
   })
 
+  # Collection density per taxon (individuals per m²), not the summed count:
+  # a summed count grows with the number of samples in the stratum, so a bout
+  # with 8 samples outranked the same density in a bout with 3. The sum stays
+  # in the CSV under a name that carries its denominator.
   output$taxonCountPlot <- renderPlotly({
     shape <- taxon_chart_shape("taxonCountPlot")
     taxa <- selected_taxa()
     if (!nrow(taxa)) return(note_plot("No positive taxon records in this stratum."))
+    taxa <- inv_taxon_density_rows(taxa)
+    if (!nrow(taxa)) return(note_plot(
+      "No sample in this stratum has a usable area, so no density is shown."
+    ))
     n_total <- nrow(taxa)
-    taxa <- taxa[order(-num(taxa$total_estimated_count)), , drop = FALSE]
     taxa <- head(taxa, shape$n)
-    taxa$hover_label <- taxa$taxon_label
+    taxa$hover_label <- sprintf(
+      "%s<br>in %s of %s count-eligible samples<br>density over %s samples with a usable area",
+      taxa$taxon_label, inv_value(taxa$n_samples_present),
+      inv_value(taxa$n_count_eligible_samples),
+      inv_value(taxa$n_density_eligible_samples)
+    )
     axis_labels <- taxon_axis_labels(taxa$taxon_label, shape$narrow)
     taxa$taxon_label <- factor(axis_labels, levels = rev(axis_labels))
     plotly::plot_ly(
-      taxa, x = ~total_estimated_count, y = ~taxon_label,
+      taxa, x = ~mean_sample_density_m2, y = ~taxon_label,
       type = "bar", orientation = "h", marker = list(color = DDL$gold),
-      customdata = ~n_count_eligible_samples,
       text = ~hover_label, textposition = "none",
       hovertemplate = paste0(
-        "%{text}<br>expanded count sum %{x:,.1f}<br>",
-        "count-eligible denominator = %{customdata}<br>",
-        "collection record, not a population count<extra></extra>"
+        "%{text}<br>mean %{x:,.1f} individuals / m²<br>",
+        "collection density, not a population estimate<extra></extra>"
       )
     ) %>%
       plotly_theme(legend = FALSE, left = 220L) %>%
       taxon_chart_layout(n_total, nrow(taxa), shape$narrow, list(
-        title = "Expanded laboratory count sum", rangemode = "tozero"
+        title = "Mean density (individuals / m²)", rangemode = "tozero"
       ))
   })
 
@@ -1048,16 +1259,15 @@ server <- function(input, output, session) {
       "scientificName", "taxonRank", "acceptedTaxonID", "order", "family",
       "is_ept", "order_classified", "n_count_eligible_samples",
       "n_density_eligible_samples", "n_samples_present", "support_pct",
-      "total_estimated_count", "mean_sample_density_m2",
-      "median_sample_density_m2"
+      "mean_sample_density_m2", "median_sample_density_m2"
     )
     taxa[, keep, drop = FALSE]
   })
   output$taxaTable <- DT::renderDT(dt(taxa_display(), page_length = 12L))
   output$taxaCsv <- downloadHandler(
     filename = function() inv_safe_filename(rv$site %||% "site", "taxon-stratum"),
-    content = function(file) write.csv(taxa_display(), file, row.names = FALSE,
-                                       na = "")
+    content = function(file) write.csv(inv_taxa_csv(selected_taxa()), file,
+                                       row.names = FALSE, na = "")
   )
 
   # ---- network effort and records ---------------------------------------
@@ -1548,6 +1758,9 @@ server <- function(input, output, session) {
       req(rv$bundle)
       summary <- rv$bundle$site_summary
       provenance <- inv_provenance_table(rv$bundle)
+      # Taxa recorded pools these years, every habitat and sampler, and mixed
+      # identification ranks; the span travels with the number.
+      summary$taxa_recorded_years <- inv_taxa_recorded_years(rv$taxa, rv$strata)
       summary$source_release <- rv$bundle$provenance$source$release %||% NA_character_
       summary$source_sha256 <- rv$bundle$provenance$source$artifact_sha256 %||%
         NA_character_

@@ -1231,6 +1231,23 @@ inv_taxa_for_stratum <- function(taxa, key) {
             out$taxon_label), , drop = FALSE]
 }
 
+# The taxon-stratum CSV: the on-screen columns plus the summed expanded count,
+# named for its denominator. The chart and table show density instead, because
+# a sum grows with the number of samples in the stratum.
+INV_TAXA_CSV_COLUMNS <- c(
+  "scientificName", "taxonRank", "acceptedTaxonID", "order", "family",
+  "is_ept", "order_classified", "n_count_eligible_samples",
+  "n_density_eligible_samples", "n_samples_present", "support_pct",
+  "sum_expanded_count_over_n_count_eligible_samples",
+  "mean_sample_density_m2", "median_sample_density_m2"
+)
+inv_taxa_csv <- function(taxa) {
+  out <- taxa
+  out$sum_expanded_count_over_n_count_eligible_samples <-
+    if (nrow(out)) out$total_estimated_count else numeric()
+  out[, INV_TAXA_CSV_COLUMNS, drop = FALSE]
+}
+
 inv_opportunity_export <- function(opportunities) {
   keep <- intersect(
     c("opportunity_id", "sampleID", "sampleCode", "siteID", "eventID",
@@ -1245,7 +1262,9 @@ inv_opportunity_export <- function(opportunities) {
       "density_eligible", "reported_zero_count", "sample_density_m2",
       "taxa_observed", "ept_taxa_observed",
       "pct_ept_of_all_estimated_count",
-      "pct_order_classified_estimated_count"),
+      "pct_order_classified_estimated_count",
+      # Written by the producer from the next refresh on; absent before.
+      "n_individuals_identified", "subsample_percent"),
     names(opportunities)
   )
   opportunities[, keep, drop = FALSE]
@@ -1259,7 +1278,11 @@ inv_codebook <- function() {
       "mean_sample_density_m2", "mean_sample_taxa_observed",
       "mean_sample_pct_ept_of_all_estimated_count",
       "mean_sample_pct_order_classified_estimated_count", "support_pct",
-      "total_estimated_count", "taxonRank", "NA"
+      "total_estimated_count",
+      "sum_expanded_count_over_n_count_eligible_samples",
+      "n_individuals_identified", "subsample_percent",
+      "mean_sample_individuals_identified", "streon_reach_samples",
+      "sampling_notes", "taxonRank", "NA"
     ),
     interpretation = c(
       "Mutually exclusive field-first processing state; use the status ledger for definitions.",
@@ -1268,12 +1291,18 @@ inv_codebook <- function() {
       "Count-eligible samples whose expanded total is positive; denominator for composition means.",
       "Count-eligible samples with usable benthic area in the exact stratum.",
       "A usable expanded laboratory count reported as zero; not a field-verified absence.",
-      "Arithmetic mean of sample densities among density-eligible samples in one exact stratum; descriptive collection density only.",
-      "Arithmetic mean of recorded mixed-rank taxon counts among count-eligible samples in one exact stratum.",
+      "Arithmetic mean of sample densities (individuals per m²) among density-eligible samples in one exact stratum; for one taxon, a sample without it counts as zero. Descriptive collection density only.",
+      "Arithmetic mean of recorded mixed-rank taxon counts among count-eligible samples in one exact stratum; it rises with the number of animals the lab identified in each sample.",
       "Mean sample EPT expanded-count share; all positive counts, including unknown order, remain in the denominator.",
       "Mean share of positive expanded counts whose order is recorded; classification-support diagnostic.",
       "Positive-count samples divided by count-eligible samples for one taxon in one exact stratum; eligible samples without the taxon are zero-filled.",
-      "Expanded laboratory count summed over count-eligible samples in one exact stratum; not a population count.",
+      "Expanded laboratory total for one sample (animals identified, scaled up by the share of the sample the lab sorted); not a population count.",
+      "Taxon CSV: expanded laboratory count summed over the stratum's count-eligible samples. It grows with the number of samples, so compare mean_sample_density_m2 instead.",
+      "Animals the lab identified in one count-eligible sample (sum of NEON individualCount); written from the next data refresh on.",
+      "Percent of the sample the lab sorted and identified (NEON subsamplePercent); written from the next data refresh on.",
+      "Event-strata CSV, when the bundle carries n_individuals_identified: mean animals identified per count-eligible sample.",
+      "Event-strata CSV: samples in the stratum taken in the STREON reach, the downstream 500 m (sampleID starting STCU, STKG, STMA or STWA).",
+      "Event-strata CSV: the dated notes from How this site was sampled that apply to the event (method changes in force, gaps, STREON-reach bouts).",
       "Identification rank is retained; mixed ranks must not be read as species-only diversity.",
       "Unavailable or inapplicable under the stated denominator; never silently converted to zero."
     ),

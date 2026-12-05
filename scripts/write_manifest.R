@@ -31,7 +31,8 @@ if (!MANIFEST_PHASE %in% c("prestamp", "final")) {
 }
 PRODUCTION_IDENTITY <- "release/production-identity.json"
 DEPLOYED_R_HELPERS <- c(
-  "R/inv_helpers.R", "R/report_pdf.R", "R/site_metadata.R"
+  "R/inv_helpers.R", "R/report_pdf.R", "R/sampling_notes.R",
+  "R/site_metadata.R"
 )
 if (identical(MANIFEST_PHASE, "final") &&
     (!file.exists(PRODUCTION_IDENTITY) ||

@@ -323,8 +323,39 @@ inv_science_empty_opportunities <- function() {
     ept_taxa_observed = integer(), hill_q1 = numeric(), hill_q2 = numeric(),
     pct_ept_of_all_estimated_count = numeric(),
     pct_order_classified_estimated_count = numeric(),
+    n_individuals_identified = integer(), subsample_percent = numeric(),
     stringsAsFactors = FALSE
   )
+}
+
+# Animals the lab identified in each sample: the sum of individualCount over
+# the sample's taxonomy rows, keyed by sample_key. A sample with any count that
+# is missing, negative or not a whole number gets NA. Taxa per sample rises
+# with this number, so the app can show it beside taxa_observed.
+inv_science_identified_by_sample <- function(taxonomy) {
+  if (!nrow(taxonomy)) return(stats::setNames(integer(), character()))
+  key <- as.character(taxonomy$sample_key)
+  count <- inv_science_num(taxonomy$individualCount)
+  valid <- is.finite(count) & count >= 0 &
+    abs(count - round(count)) < sqrt(.Machine$double.eps)
+  total <- rowsum(ifelse(valid, count, 0), group = key, reorder = TRUE)
+  invalid <- rowsum(as.integer(!valid), group = key, reorder = TRUE)
+  out <- as.numeric(total)
+  out[as.numeric(invalid) > 0 | out > .Machine$integer.max] <- NA_real_
+  stats::setNames(as.integer(round(out)), rownames(total))
+}
+
+# The share of each sample the lab sorted, from inv_persample subsamplePercent:
+# a percentage in (0, 100], NA when the column is absent or the value is not.
+inv_science_subsample_percent <- function(per_sample, sample_key) {
+  if (!nrow(per_sample) || !"subsamplePercent" %in% names(per_sample)) {
+    return(rep(NA_real_, length(sample_key)))
+  }
+  value <- inv_science_num(per_sample$subsamplePercent)[
+    match(sample_key, per_sample$sample_key)
+  ]
+  value[!(is.finite(value) & value > 0 & value <= 100)] <- NA_real_
+  value
 }
 
 inv_science_empty_site_summary <- function() {
@@ -1131,6 +1162,17 @@ build_inv_science_contract <- function(source) {
   field$hill_q2[!field$count_eligible] <- NA_real_
   field$pct_ept_of_all_estimated_count[!field$count_eligible] <- NA_real_
   field$pct_order_classified_estimated_count[!field$count_eligible] <- NA_real_
+  # Effort inside the lab: animals identified and the share of the sample
+  # sorted. Both stay NA unless the sample is count-eligible. Bundles written
+  # before these two columns existed remain valid; the app reads them when
+  # present.
+  identified <- inv_science_identified_by_sample(taxonomy)
+  field$n_individuals_identified <- unname(identified[field$sample_key])
+  field$n_individuals_identified[!field$count_eligible] <- NA_integer_
+  field$subsample_percent <- inv_science_subsample_percent(
+    per_sample, field$sample_key
+  )
+  field$subsample_percent[!field$count_eligible] <- NA_real_
 
   opportunities <- if (nrow(field)) {
     field[c(
@@ -1148,7 +1190,8 @@ build_inv_science_contract <- function(source) {
       "density_eligible", "reported_zero_count", "sample_density_m2",
       "taxa_observed", "ept_taxa_observed", "hill_q1", "hill_q2",
       "pct_ept_of_all_estimated_count",
-      "pct_order_classified_estimated_count"
+      "pct_order_classified_estimated_count",
+      "n_individuals_identified", "subsample_percent"
     )]
   } else {
     inv_science_empty_opportunities()
