@@ -86,14 +86,20 @@
     inv_year_label(meta)
   )
   text_at(left, 109.2, subtitle, cex = 0.95, color = teal_dark)
+  bio_end <- 105.6
   if (nrow(site_row)) {
-    paragraph(left, 105.6, site_row$bio[[1L]], right - left, cex = 0.87,
-              color = muted, line_height = 2.4)
+    bio_end <- paragraph(left, 105.6, site_row$bio[[1L]], right - left,
+                         cex = 0.87, color = muted, line_height = 2.4)
   }
 
-  # Six counts. Each label names its denominator or record boundary.
-  grid_top <- 96
-  cell_height <- 11
+  # Six counts. Each label names its denominator or record boundary; taxa
+  # recorded also names the years it pools.
+  taxa_years <- inv_taxa_recorded_years(bundle$taxon_strata, bundle$event_strata)
+  # The tiles sit just under the site description, so a short description
+  # leaves more room for the notes at the foot of the page.
+  grid_top <- min(101.5, bio_end - 1.6)
+  cell_height <- 9.6
+  row_gap <- 1.8
   cell_width <- (right - left) / 3
   cells <- list(
     list(value = fmt(meta$n_opportunities), label = "field opportunities"),
@@ -101,22 +107,24 @@
     list(value = fmt(meta$n_events), label = "collection events"),
     list(value = fmt(meta$n_count_samples), label = "count-eligible samples"),
     list(value = fmt(meta$n_density_samples), label = "density-eligible samples"),
-    list(value = fmt(meta$n_taxa_recorded), label = "mixed-rank taxa recorded")
+    list(value = fmt(meta$n_taxa_recorded),
+         label = if (is.na(taxa_years)) "taxa recorded" else
+           paste0("taxa recorded, ", taxa_years))
   )
   for (i in seq_along(cells)) {
     column <- (i - 1L) %% 3L
     row <- (i - 1L) %/% 3L
     x0 <- left + column * cell_width
-    y_top <- grid_top - row * (cell_height + 2.4)
+    y_top <- grid_top - row * (cell_height + row_gap)
     graphics::rect(x0, y_top - cell_height, x0 + cell_width - 2.4, y_top,
                    col = tile, border = line)
     graphics::rect(x0, y_top - 0.9, x0 + cell_width - 2.4, y_top,
                    col = teal, border = NA)
-    text_at(x0 + 2.4, y_top - 5.1, cells[[i]]$value, cex = 1.35, font = 2)
-    text_at(x0 + 2.4, y_top - 8.7, cells[[i]]$label, cex = 0.67, color = muted)
+    text_at(x0 + 2.4, y_top - 4.5, cells[[i]]$value, cex = 1.35, font = 2)
+    text_at(x0 + 2.4, y_top - 7.8, cells[[i]]$label, cex = 0.67, color = muted)
   }
 
-  y <- 64
+  y <- grid_top - 2 * cell_height - row_gap - 4.6
   text_at(left, y, "OPPORTUNITY LEDGER · STATUS + SUPPORT", cex = 0.8,
           color = teal_dark, font = 2)
   y <- y - 3.2
@@ -141,8 +149,8 @@
   for (item in ledger_lines) {
     graphics::points(left + 0.7, y - 0.8, pch = 19, cex = 0.4, col = teal)
     y <- paragraph(left + 2.5, y, item, right - left - 2.5,
-                   cex = 0.82, line_height = 2.3)
-    y <- y - 1.2
+                   cex = 0.78, line_height = 2.15)
+    y <- y - 0.8
   }
 
   text_at(left, y, "HOW TO READ THE RECORD", cex = 0.8,
@@ -151,19 +159,56 @@
   boundaries <- c(
     "A processed sample with taxonomy unavailable remains unknown. Only a usable laboratory expanded total of zero is labeled reported zero.",
     "Count, density, composition, and taxon support use explicitly named eligible-sample denominators inside one exact event, water type, habitat, and sampler stratum.",
-    "Identification rank is retained. EPT is a descriptive taxonomic grouping, and unknown-order counts remain in its composition denominator.",
-    "Network comparisons are limited to effort and record counts. Collection density is not a population estimate."
+    inv_taxa_recorded_sentence(taxa_years, "Taxa recorded"),
+    "EPT is a descriptive taxonomic grouping, and unknown-order counts remain in its denominator. Network comparisons are limited to effort and record counts. Collection density is not a population estimate."
   )
   for (item in boundaries) {
     graphics::points(left + 0.7, y - 0.8, pch = 19, cex = 0.4, col = teal)
     y <- paragraph(left + 2.5, y, item, right - left - 2.5,
-                   cex = 0.80, line_height = 2.2)
-    y <- y - 0.9
+                   cex = 0.78, line_height = 2.1)
+    y <- y - 0.7
   }
 
-  box_top <- 20
-  graphics::rect(left, 7, right, box_top, col = "#fdf3e2", border = "#f1dcb0")
-  graphics::rect(left, 7, left + 0.9, box_top, col = amber, border = NA)
+  # How this site was sampled: one line per dated note, from the same table
+  # the app's charts and dialog read (R/sampling_notes.R).
+  box_top <- 15.4
+  notes <- sampling_notes_for(site_code, bundle)
+  if (nrow(notes)) {
+    y <- y - 0.3
+    text_at(left, y, "HOW THIS SITE WAS SAMPLED", cex = 0.8,
+            color = teal_dark, font = 2)
+    y <- y - 3.0
+    line_height <- 1.9
+    note_cex <- 0.72
+    room <- max(1L, floor((y - (box_top + 1.4)) / line_height) + 1L)
+    # When the page cannot hold every note, NEON's dated changes come first
+    # and the rest are counted; the shown notes stay in date order.
+    shown <- seq_len(nrow(notes))
+    if (nrow(notes) > room) {
+      priority <- order(match(notes$kind, c("method", "gap", "design", "site")),
+                        notes$start)
+      shown <- sort(priority[seq_len(max(0L, room - 1L))])
+    }
+    width <- right - left - 2.5
+    for (i in shown) {
+      item <- sprintf("%s (%s)", notes$label[[i]], notes$source_label[[i]])
+      if (graphics::strwidth(item, cex = note_cex, units = "user") > width) {
+        item <- notes$label[[i]]
+      }
+      graphics::points(left + 0.7, y - 0.3, pch = 19, cex = 0.35, col = teal)
+      text_at(left + 2.5, y, item, cex = note_cex, color = ink_two)
+      y <- y - line_height
+    }
+    if (length(shown) < nrow(notes)) {
+      text_at(left + 2.5, y, sprintf(
+        "%d more in the app, under How this site was sampled.",
+        nrow(notes) - length(shown)
+      ), cex = note_cex, color = muted)
+    }
+  }
+
+  graphics::rect(left, 5.0, right, box_top, col = "#fdf3e2", border = "#f1dcb0")
+  graphics::rect(left, 5.0, left + 0.9, box_top, col = amber, border = NA)
   text_at(left + 3, box_top - 3, "SOURCE RECEIPT", cex = 0.76,
           color = amber, font = 2)
   receipt <- sprintf(
@@ -173,12 +218,12 @@
     source$publication_date_max %||% "unavailable",
     source$artifact_sha256 %||% "unavailable"
   )
-  paragraph(left + 3, box_top - 6.2, receipt, right - left - 4,
+  paragraph(left + 3, box_top - 5.9, receipt, right - left - 4,
             cex = 0.76, color = "#6b4a16", line_height = 2.15)
 
-  text_at(left, 3.5, "Built by Desert Data Labs · Tucson, AZ",
+  text_at(left, 2.4, "Built by Desert Data Labs · Tucson, AZ",
           cex = 0.75, color = muted)
-  text_at(right, 3.5, "Unofficial educational explorer",
+  text_at(right, 2.4, "Unofficial educational explorer",
           cex = 0.72, color = muted, adj = 1)
   invisible(TRUE)
 }
