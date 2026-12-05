@@ -1,7 +1,8 @@
 # My Little Inverts: project status
 
-Last verified: 2026-10-21 (America/Phoenix), against the NEON suite audit of
-2026-10-18 and its finish ledger.
+Last verified: 2026-12-04 (America/Phoenix), against the repo gates and a
+local browser walk at desktop and phone width; the 2026-10 audit pass below
+was checked against the NEON suite audit of 2026-10-18 and its finish ledger.
 
 This file is identity-bound (every root `docs/*.md` file is hashed into the
 release identity). It records the product's standing state and decisions only.
@@ -71,6 +72,38 @@ The current change's candidate, PR, merge, Pages and Connect status belong in
   the validated bytes match); the post-deploy smoke proves the exact release
   identity rather than a fixed marker; release tag and DOI carried in every
   bundle and in the identity.
+
+## Polish pass 2026-12 (in source)
+
+- **Tables.** Every DataTable sits in a plain full-width div, so none is cut
+  off at 400 px or spills over the controls below it (the per-status CSV button
+  could not be clicked). A one-page table drops its pager; long text columns
+  get a readable width; short labels and dates stay on one line.
+- **Charts.** The network chart colours each site by its one NEON-recorded
+  water type (SYCA and TOOK were drawn transparent). The taxon charts name
+  every bar: 24 on a desktop card, 12 with wrapped names below 500 px, with the
+  "Showing n of N taxa" note as the chart title. Legends sit above the plot,
+  clear of the axis title and the camera button. The strata selectors open on
+  the method family sampled at the most events (SYCA: riffle and Surber, 15
+  events, not pool and core, 3).
+- **Shell and copy.** The splash column is centred; the phone help button is
+  icon-only, so the top bar stays on one line; the count-eligible hero icon is
+  no longer the digits "123"; the timeline note no longer says "0 have no
+  usable collection date"; the strata intro is plain; QC and taxon search show a
+  hint instead of a placeholder table; the per-status CSV waits for a flag to be
+  picked; a stray merge marker that voided a stylesheet rule is gone.
+- **Site metadata.** BLWA is named Black Warrior River (it read "Black Warrior
+  River (Lower Flint)"); ARIK's water type is stream, as in every one of its
+  NEON field records.
+- **Refresh.** The publisher warns, in the log and the run summary, when it
+  replaces an unmerged candidate whose release files differ from `main`; a run
+  with no change says whether the review branch is a byte-twin of `main`.
+- **Repo.** The README walks through the app with screenshots kept in root
+  `assets/`, outside the Connect manifest and the Pages payload; `.gitignore`
+  covers `.DS_Store` and `rsconnect/`.
+
+The science contract, estimators, QC rules, data schema and all 34 bundles are
+unchanged.
 
 ## Deliberately deferred
 
