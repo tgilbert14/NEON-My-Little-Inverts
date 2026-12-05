@@ -248,7 +248,8 @@ ui <- bslib::page_fillable(
             div(class = "smt-pinnable", id = "densityPin",
                 spin(plotlyOutput("stratumDensityPlot", height = "390px"))),
             p(class = "chart-caption",
-              "Diamonds mark points where NEON flagged the collection of at least one sample; hover for the flag. Grey points rest on fewer than three samples with a usable density.")
+              "Individuals per m² in each bout's samples with a usable area; diamonds mark a NEON field flag, grey points rest on fewer than three samples. ",
+              sampled_link("howSampledDensity"))
           ),
           card(
             full_screen = TRUE,
@@ -260,7 +261,8 @@ ui <- bslib::page_fillable(
             div(class = "smt-pinnable", id = "compositionPin",
                 spin(plotlyOutput("stratumCompositionPlot", height = "390px"))),
             p(class = "chart-caption",
-              "Diamonds mark points where NEON flagged the collection of at least one sample; hover for the flag.")
+              "Percent of each sample's counted animals, averaged over the bout; diamonds mark a NEON field flag. ",
+              sampled_link("howSampledComposition"))
           )
         ),
         card(
@@ -269,6 +271,8 @@ ui <- bslib::page_fillable(
           div(class = "download-row",
               downloadButton("strataCsv", "Download selected strata (CSV)",
                              class = "btn-outline-dark btn-sm")),
+          p(class = "chart-caption table-caption",
+            "Taxa per sample counts the names in a sample, so it rises with the number of animals the lab identified; labs sort each sample to a target of at least 300."),
           dt_out("strataTable")
         )
       ),
