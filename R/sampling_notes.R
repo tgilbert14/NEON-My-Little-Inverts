@@ -111,8 +111,21 @@ inv_year_span_text <- function(dates) {
 
 inv_empty_sampling_notes <- function() SAMPLING_NOTES[0, , drop = FALSE]
 
-# One row per collection event in the ledger, including events in which every
-# planned sample was impractical (they mark a missed bout).
+# Field rows that belong to the bout design: every row except NEON's special-ID
+# collections (GRAB, BRYOZOAN, MACROALGAE), which are extra grabs, not bouts.
+# In this release 8 grab rows are special; 2 events hold nothing else (one is
+# SYCA's May 2022 grab, which must not read as a missed bout).
+inv_design_rows <- function(opportunities) {
+  if (is.null(opportunities) || !nrow(opportunities)) return(logical())
+  if (!"nonstandard_collection" %in% names(opportunities)) {
+    return(rep(TRUE, nrow(opportunities)))
+  }
+  !(opportunities$nonstandard_collection %in% TRUE)
+}
+
+# One row per collection bout in the ledger, including bouts in which every
+# planned sample was impractical (they mark a missed bout). An event made only
+# of special-ID collections is not a bout.
 inv_site_events <- function(opportunities) {
   if (is.null(opportunities) || !nrow(opportunities)) {
     return(data.frame(eventID = character(), date = as.Date(character()),
@@ -120,7 +133,8 @@ inv_site_events <- function(opportunities) {
   }
   event <- as.character(opportunities$eventID)
   date <- inv_note_date(opportunities$collectDate)
-  ok <- !is.na(event) & nzchar(event) & !is.na(date)
+  ok <- inv_design_rows(opportunities) & !is.na(event) & nzchar(event) &
+    !is.na(date)
   if (!any(ok)) {
     return(data.frame(eventID = character(), date = as.Date(character()),
                       stringsAsFactors = FALSE))
@@ -162,11 +176,12 @@ inv_streon_notes <- function(site, opportunities) {
   if (!length(streon) || !any(streon)) return(inv_empty_sampling_notes())
   events <- unique(as.character(opportunities$eventID[streon]))
   site_events <- inv_site_events(opportunities)
+  design <- inv_design_rows(opportunities)
   rows <- lapply(events, function(event) {
     in_event <- as.character(opportunities$eventID) == event
     in_event[is.na(in_event)] <- FALSE
     n_streon <- sum(streon & in_event)
-    n_total <- sum(in_event)
+    n_total <- sum(in_event & design)
     date <- site_events$date[match(event, site_events$eventID)]
     data.frame(
       site = site, start = date, end = date, kind = "site",
@@ -337,12 +352,15 @@ inv_notes_on_dates <- function(notes, dates) {
 }
 
 # Effort spent at a site each year, measured from the opportunity ledger.
+# Special-ID collections are left out: they are extra grabs, not bout samples.
 sampling_effort_by_year <- function(opportunities) {
   empty <- data.frame(Year = character(), Bouts = integer(),
                       `Samples planned` = integer(), `Not taken` = integer(),
                       Counted = integer(), check.names = FALSE,
                       stringsAsFactors = FALSE)
   if (is.null(opportunities) || !nrow(opportunities)) return(empty)
+  opportunities <- opportunities[inv_design_rows(opportunities), , drop = FALSE]
+  if (!nrow(opportunities)) return(empty)
   date <- inv_note_date(opportunities$collectDate)
   year <- ifelse(is.na(date), "Date unavailable", format(date, "%Y"))
   practical <- as.logical(opportunities$sampling_practical)

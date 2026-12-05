@@ -422,7 +422,8 @@ server <- function(input, output, session) {
       p(class = "sampling-intro", paste(
         "Effort at this site each year, counted from the field records in this",
         "release. A bout is one collection visit; counted samples have a usable",
-        "laboratory count."
+        "laboratory count. Special collections outside the bout design (grab,",
+        "bryozoan or macroalgae samples) are left out."
       )),
       div(
         class = "sampling-effort-wrap",

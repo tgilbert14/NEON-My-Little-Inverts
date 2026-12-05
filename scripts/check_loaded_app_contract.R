@@ -1004,6 +1004,23 @@ bigc_effort <- environment$sampling_effort_by_year(bigc$opportunities)
 expect(identical(unlist(bigc_effort[bigc_effort$Year == "2020", -1L],
                         use.names = FALSE), c(3L, 24L, 24L, 0L)),
        "effort table: BIGC 2020 had 3 bouts, 24 planned samples, none taken")
+syca <- bundles$SYCA
+syca_effort <- environment$sampling_effort_by_year(syca$opportunities)
+expect(identical(unlist(syca_effort[syca_effort$Year == "2022", -1L],
+                        use.names = FALSE), c(3L, 24L, 0L, 24L)),
+       "effort table leaves out SYCA's May 2022 special grab: 3 bouts, 24 planned samples")
+syca_riffle <- syca$event_strata[
+  syca$event_strata$habitatType == "riffle" &
+    syca$event_strata$samplerType == "surber" &
+    is.finite(as.numeric(syca$event_strata$mean_sample_density_m2)), , drop = FALSE
+]
+syca_breaks <- environment$inv_series_break_dates(
+  syca_riffle$collectDate_min, syca_riffle$eventID,
+  environment$inv_site_events(syca$opportunities)
+)
+expect(as.Date("2019-04-02") %in% syca_breaks &&
+         !as.Date("2022-05-24") %in% syca_breaks,
+       "SYCA riffle breaks at its uncounted April 2019 bout, not at the May 2022 special grab")
 expect(length(environment$inv_mean_identified_by_stratum(
   bundles$SYCA$opportunities)) == 0L,
   "bundles without n_individuals_identified show no identified column")

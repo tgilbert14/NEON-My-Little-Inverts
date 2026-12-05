@@ -186,9 +186,12 @@ CSV (`sampling_notes`, `streon_reach_samples`) and the notes CSV all read
   sites. A change that persists is a dashed line and a gap is a light band on
   both stratum series; a line is drawn only where the series has points on both
   sides of it, and its hover gives the sentence and the source.
-- **Missed bouts.** A stratum series breaks at every site event between two
+- **Missed bouts.** A stratum series breaks at every site bout between two
   plotted events that has no point of its own, and in any calendar year with no
-  event, so a line never joins across a gap.
+  bout, so a line never joins across a gap. An event made only of special-ID
+  collections (GRAB, BRYOZOAN, MACROALGAE) is not a bout: SYCA's May 2022 grab
+  does not break the riffle series. The effort-by-year table leaves those
+  collections out too (8 grab rows in this release).
 - **STREON reach, measured from the sampleID prefix.** Samples whose ID starts
   `STCU`, `STKG`, `STMA` or `STWA` were taken in the STREON reach, the downstream
   500 m (user guide section 3.6). NEON says they count like any other sample, so
