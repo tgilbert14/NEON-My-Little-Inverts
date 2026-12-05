@@ -66,8 +66,9 @@ server <- function(input, output, session) {
     # Long free-text columns (rank lists, definitions) get a readable width;
     # squeezed by the automatic layout they wrapped one word per line and
     # made every row of the network table about 190 px tall.
-    # Short labels (site names, codes) stay on one line.
+    # Short labels (site names, codes, dates and times) stay on one line.
     text_width <- vapply(data, function(x) {
+      if (inherits(x, c("Date", "POSIXt"))) return(20L)
       if (!(is.character(x) || is.factor(x))) return(0L)
       w <- nchar(as.character(x))
       if (all(is.na(w))) 0L else as.integer(max(w, na.rm = TRUE))
