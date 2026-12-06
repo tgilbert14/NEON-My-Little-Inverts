@@ -310,6 +310,10 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: read
+    outputs:
+      # The NEON boutNumber lines of the annual-signals build, as Markdown,
+      # for the review issue or pull request comment the publisher writes.
+      bout_summary: ${{ steps.derive.outputs.bout_summary }}
     steps:
       - name: Checkout immutable validator revision
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -384,6 +388,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/candidate/invert-produced.tgz"
 
       - name: Independently rebuild derived data and preliminary deploy manifest
+        id: derive
         run: |
           set -euo pipefail
           Rscript --vanilla scripts/build_cross_site.R
@@ -391,7 +396,23 @@ jobs:
           # The yearly feed behind the climate card. The climate layer's weather
           # file, driver table and aquatic settings are committed static copies:
           # no step here deletes or rebuilds them, and they are published as is.
-          Rscript --vanilla scripts/build_annual_signals.R
+          Rscript --vanilla scripts/build_annual_signals.R | tee "$RUNNER_TEMP/annual-signals.log"
+          # Where a bundle carries NEON's boutNumber, the build says per site how
+          # many numbered bouts differ from the date rule. Put those lines in this
+          # job's summary and, through the bout_summary output, in the review
+          # issue or pull request comment, so a person reads them before merging.
+          # Reporting only: a failure here warns and never stops the run.
+          if bash scripts/bout_number_summary.sh "$RUNNER_TEMP/annual-signals.log" >"$RUNNER_TEMP/bout-summary.md"; then
+            cat "$RUNNER_TEMP/bout-summary.md" >>"$GITHUB_STEP_SUMMARY"
+            delimiter="BOUT_SUMMARY_$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
+            {
+              echo "bout_summary<<$delimiter"
+              cat "$RUNNER_TEMP/bout-summary.md"
+              echo "$delimiter"
+            } >>"$GITHUB_OUTPUT"
+          else
+            echo "::warning title=boutNumber summary not written::scripts/bout_number_summary.sh failed; read the NEON boutNumber lines in this step's log."
+          fi
           INV_MANIFEST_PHASE=prestamp Rscript --vanilla scripts/write_manifest.R
 
       - name: Build and verify the exact Pages and Connect release identity
@@ -500,6 +521,9 @@ jobs:
       - name: Publish or update the review branch, never main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Written by the validator (scripts/bout_number_summary.sh); empty when
+          # that step could not write it.
+          BOUT_SUMMARY: ${{ needs.validate_candidate.outputs.bout_summary }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin main
@@ -611,6 +635,9 @@ jobs:
           - Compare and open the PR: $compare_url
 
           Review the run, then open a PR from \`$branch\` to main yourself; that PR is the exact-head CI trigger. This workflow never opens, approves, or merges its own PR."
+            if [ -n "${BOUT_SUMMARY:-}" ]; then
+              issue_body=$(printf '%s\n\n%s' "$issue_body" "$BOUT_SUMMARY")
+            fi
             gh label create data-refresh --color 0e8f9c \
               --description "Validated data refresh waiting for review" --force >/dev/null 2>&1 || true
             if issue_number=$(gh issue list --state open --label data-refresh --limit 1 \
@@ -643,6 +670,9 @@ jobs:
             echo "Open PR identity does not match main <- $branch at $published_commit."
             exit 1
           fi
-          gh pr comment "$pr_url" \
-            --body "Updated from ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. GitHub will hold pull_request synchronize checks triggered by this automation update for approval; a repository write user must select **Approve workflows to run**. Do not merge until checks are green on exact head ${published_commit}."
+          pr_comment="Updated from ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. GitHub will hold pull_request synchronize checks triggered by this automation update for approval; a repository write user must select **Approve workflows to run**. Do not merge until checks are green on exact head ${published_commit}."
+          if [ -n "${BOUT_SUMMARY:-}" ]; then
+            pr_comment=$(printf '%s\n\n%s' "$pr_comment" "$BOUT_SUMMARY")
+          fi
+          gh pr comment "$pr_url" --body "$pr_comment"
           echo "::notice title=Approve exact-head PR checks::Existing PR updated to $published_commit. A repository write user must select Approve workflows to run, then verify green checks on that exact head."

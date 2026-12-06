@@ -1,5 +1,71 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-05: a tab chosen at ready stays chosen, the picker draws, boutNumber lines reach the reviewer (America/Phoenix)
+
+- Branch `fix/ready-after-flush` from `origin/main` at `835aa77`, for a draft
+  pull request to `main`. Nothing is merged.
+- The defect: `ingest()` sent `countUp` and `loadDone` at once, while
+  `nav_select("tabs", landing)` waits for the end of the flush, so a tab chosen
+  when the overlay lifted was switched back when the flush landed. The hero
+  count-up also hid the overlay itself, partway through that flush. Both
+  messages now go from `session$onFlushed(..., once = TRUE)` and
+  `animateCount()` only counts (the Plant Diversity pull request 39 fix).
+  Refused loads still send `loadDone` at once; they switch no tab. The 90 s
+  safety timer in `smtLoadStart()` still hides the overlay 5 s later when the
+  server never answers.
+- After a `?site=` load, "change site" showed the picker with zoom buttons
+  only (0 layers, 0 tiles): Leaflet holds back a render that arrives while the
+  map is hidden until the widget's own `resize()` runs. `kickMaps` now calls it
+  for `nationalPicker` once the map has a width.
+- Checks: `scripts/check_loaded_app_contract.R` (176 checks) now fails when a
+  block that calls `nav_select("tabs", ...)` sends `countUp` or `loadDone`
+  outside `session$onFlushed()`, when anything but the `loadDone` handler calls
+  `smtLoadDone()`, and when `kickMaps` stops resizing the picker; all four fail
+  on `main`. `scripts/check_tab_after_load.mjs` is the browser check (exit 0
+  kept, 1 switched back, 2 could not run): on `main` 5 of 5 sites switched back
+  (exit 1), on this branch 5 of 5 kept (exit 0).
+- Measured on macOS arm64, R 4.5.2, headless Chromium 151, `git archive` of
+  `main` and of this branch on port 7433, NEON requests blocked (none made).
+  Cold: SYCA, HOPB and CRAM, 3 runs each, a tab clicked the moment the ready
+  message ran. In session: change site, then the next site's popup Explore, 3
+  times.
+
+  | | `main` | branch |
+  | --- | --- | --- |
+  | cold, tab kept at ready (1440 px) | 0 of 9 | 9 of 9 |
+  | in session, tab kept at ready (1440 px) | 0 of 3 | 3 of 3 |
+  | the same at 390 px, cold and in session | not run | 9 of 9, 3 of 3 |
+  | ready before the hero named the site | 12 of 12 | 0 of 12 |
+  | picker drawn after `?site=` load and change site | 0 of 3 | 3 of 3 (14 layers, 15 tiles) |
+
+  On `main` the in-session runs had to start from the bare URL, because the
+  picker was blank after the deep link. Count-ups reached their targets, the
+  address kept `?site=`, the overlay was hidden and both `ddl-*` meta markers
+  were set in every run; no console error at 1440 or 390 px. The post-deploy
+  walk's SYCA hero check passes on the final tree with and without reduced
+  motion, and its release meta equals the committed identity. The app never
+  moved focus on load on `main` either; focus stays on the page body.
+- boutNumber: the per-site "NEON boutNumber at <SITE>" lines were printed only
+  in the validator log. The validator now also writes them
+  (`scripts/bout_number_summary.sh`) to its job summary and to a job output,
+  and the publisher adds them to the review issue, its comment and the pull
+  request comment. No gate or publish condition changed; a failure to write the
+  block only warns. `scripts/test_bout_number_summary.sh` checks the text on
+  three fixtures and the builder's wording, and `ci/test.sh` runs it on the
+  committed bundles' build log ("no bundle carries a number"). The new step
+  text was run locally against fake `GITHUB_*` files: real build, two-site
+  fixture, a missing summary script (warns, step passes) and a failing build
+  (step fails, as before). The workflow itself was not dispatched.
+- Release identity:
+  `sha256:b0c30618480ef664bce6edd3e1b22c75010cb1cd32ce2554c1e7e6deb17d8374`
+  at `835aa77`, now
+  `sha256:7c134c5977c83ae528d0e4446b559289575f3f89e161d6fb0666172ffe8b6ef8`
+  (`server.R` and `www/app.js`). No bundle, release contract or package record
+  changed.
+- `BOOT_PORT=7433 bash ci/local.sh` passed.
+- Left: the `check` run on the pull request, the lead's review and merge, and
+  the `live` workflow after the merge.
+
 ## 2026-12-05: shared layer 2026-12-3, optional bout number, steadied chart widths (America/Phoenix)
 
 - Same branch `drivers/2026-12-2` and draft pull request #19 to `main`, on top
