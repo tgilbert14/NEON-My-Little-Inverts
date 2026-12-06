@@ -1,4 +1,4 @@
-# My Little Inverts — scientific contract
+# My Little Inverts: scientific contract
 
 ## Purpose and estimand
 

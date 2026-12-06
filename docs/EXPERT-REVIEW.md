@@ -1,4 +1,4 @@
-# My Little Inverts — Pass-9 expert review
+# My Little Inverts: Pass-9 expert review
 
 - **Review date:** 2026-08-04
 - **Reviewed science head:** `6043c400afb21425d7c319e8225b9693fae416da`
@@ -317,7 +317,7 @@ BLWA and TOMB keep their existing NEON flag marking, as the audit advised.
 ## 2026-12 climate driver card
 
 The Event strata tab gains the suite's climate driver card: the shared layer
-`R/climate.R` (version 2026-12-2) with Daymet weather at each of the 34 aquatic
+`R/climate.R` (version 2026-12-3) with Daymet weather at each of the 34 aquatic
 sites' own coordinates and the stated driver table. The card reads a new yearly
 grain, defined in `docs/SCIENCE-CONTRACT.md` ("The yearly number behind the
 climate driver card") and built from the committed bundles by
@@ -332,14 +332,20 @@ macOS arm64, 2026-12-05):
 2. 524 site-years from 2014 to 2024: 466 usable (278 collection density, 188
    EPT share at the 24 wadeable stream sites), 58 thin, 18 with no value (SYCA
    2018: all 15 planned run samples were recorded dry).
-3. Of 68 site-responses, 57 state no weather driver and say what they wait for
-   where the table names it. Of the 11 with a stated driver, 1 is suggestive
-   (WLOU collection density), 7 show no clear link, and 3 have 5 of the 6
-   years a test needs (SYCA and REDB EPT share, TECR collection density).
-4. All 34 sites have 3 bouts in their usual year. Bout seasons come from the
-   collection dates until the bundles carry NEON's `boutNumber`; the producer
-   writes it from the next full fetch and the release verifier replays it from
-   the raw field table.
+3. Of 68 site-responses, 58 state no weather driver, and each says what it
+   waits for. Of the 10 with a stated driver, 1 is suggestive (WLOU collection
+   density), 7 show no clear link yet, and 2 have 5 of the 6 years a test needs
+   (SYCA EPT share, TECR collection density). REDB's EPT share, at 5 of 6 years
+   under layer 2026-12-2, now states no driver and waits for evidence that the
+   reach dries in dry years. The weather pixel caveat prints at nine sites:
+   snow higher in the catchment at BLDE, COMO, MCRA, REDB, TECR and WLOU, and a
+   far larger drainage at ARIK, BLUE and SYCA.
+4. All 34 sites have 3 bouts in their usual year. NEON's `boutNumber` is
+   optional: the producer carries it when the field table has it, and a missing
+   column never stops a fetch. The committed bundles do not carry it, so bout
+   seasons come from the collection dates at all 34 sites;
+   `scripts/test_annual_signals.R` shows that no column, an all-NA column and
+   numbers that match the date rule build the same feed.
 
 Not checked here: NEON's own `boutNumber` values (no raw table was read for this
 change), and how the date rule meets NEON's 2026 sampling windows. No

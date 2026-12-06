@@ -1,4 +1,4 @@
-# Driver knowledge package — My Little Inverts Pass 9
+# Driver knowledge package: My Little Inverts Pass 9
 
 ## Register identity
 
@@ -6,7 +6,7 @@
 | --- | --- |
 | App | NEON My Little Inverts |
 | Repository | `tgilbert14/NEON-My-Little-Inverts` |
-| Product | `DP1.20120.001` — Macroinvertebrate collection |
+| Product | `DP1.20120.001`, Macroinvertebrate collection |
 | Default / Connect branch | `main` |
 | Pass | 9 |
 | Reviewed science head | `6043c400afb21425d7c319e8225b9693fae416da` |
@@ -230,13 +230,15 @@ and the inventory in `ci/test.sh`. The producer removes files only by name, so
 the static files survive a refresh, and the validator rebuilds and tests the
 feed.
 
-### 11. A field the product publishes can be missing from the bundle
+### 11. A field the yearly number needs can be missing from the bundle
 
 The yearly number needs each bout's season, and the bundles never kept NEON's
-`boutNumber`. The committed release uses a stated date rule with fixtures; the
-source contract now requires the field and the producer writes it, so the first
-full fetch replaces the rule wherever NEON's numbers are complete and rise with
-the date.
+`boutNumber`. The committed release uses a stated date rule with fixtures. No
+one has confirmed that every release publishes the field, so it is optional:
+the producer carries it when the field table has it, a missing column never
+stops a fetch, and a site takes NEON's numbers only where they are complete and
+rise with the date. A test shows both paths build the same feed on the
+committed bundles.
 
 ## Driver updates on closure
 

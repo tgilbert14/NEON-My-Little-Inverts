@@ -80,10 +80,16 @@ default, SRER, is a dry-land site with no aquatic sampling.
 - **Climate driver card.** On Event strata, each site's climate setting from
   Daymet weather at its own coordinates and the driver the suite's table states
   for it before any test, set against the site's yearly collection density or
-  EPT share. Most sites state no weather driver and say what they wait for
-  (NEON discharge, ice-off, lake level); no correlation is shown under six
-  years. The yearly numbers are also the feed the Cross-Product Response Atlas
-  reads.
+  EPT share (shared layer version 2026-12-3). Of the 68 cards (34 sites, two
+  numbers each), 58 state no weather driver and say what they wait for (NEON
+  discharge, ice-off, water temperature, for example); 10 state one: WLOU's
+  collection density is suggestive, 7 show no clear link yet, and SYCA's EPT
+  share and TECR's collection density have 5 of the 6 years a test needs. No
+  correlation is shown under six years. At nine sites the card adds that the
+  weather is read at the sampling point: snow that falls higher in the
+  catchment is not counted (BLDE, COMO, MCRA, REDB, TECR, WLOU), or the stream
+  drains a far larger area (ARIK, BLUE, SYCA). The yearly numbers are also the
+  feed the Cross-Product Response Atlas reads.
 - **How each site was sampled.** Effort by year (bouts, samples planned, not
   taken, counted) and dated notes with sources: the October 2018 taxonomic
   standard, 2020 COVID-19 cancellations, the 2023 second lab, STREON-reach
