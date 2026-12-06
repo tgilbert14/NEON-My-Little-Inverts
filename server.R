@@ -776,7 +776,7 @@ server <- function(input, output, session) {
     ln <- clim_lines()
     if (is.null(ln)) return(NULL)
     line <- function(cls, x) if (!is.null(x) && length(x) == 1L && !is.na(x) && nzchar(x))
-      div(class = paste("ec-clim-line", cls), x)
+      div(class = paste("ec-clim-line", cls), climate_nbsp(x))
     tagList(
       line("ec-clim-setting", ln$setting),
       line("ec-clim-driver", ln$driver),
@@ -861,7 +861,7 @@ server <- function(input, output, session) {
       pick <- unique(c(yrs[which.min(m$x)], yrs[which.max(m$x)]))
       words <- vapply(pick, function(yr) sprintf("%d: %s", yr,
         climate_rank_words(CLIM, s, cp$L$driver, yr) %||% ""), "")
-      tags$p(class = "clim-context", paste0(paste(words, collapse = "; "), "."))
+      tags$p(class = "clim-context", climate_nbsp(paste0(paste(words, collapse = "; "), ".")))
     }
     links <- t$links
     tab <- if (!is.null(links) && nrow(links)) {
@@ -889,7 +889,7 @@ server <- function(input, output, session) {
       title = HTML(sprintf("This site's climate driver <span class='si-code'>(%s)</span>",
                            htmltools::htmlEscape(s))),
       easyClose = TRUE, size = "l", footer = modalButton("Close"),
-      tags$p(tags$b(ln$setting)),
+      tags$p(tags$b(climate_nbsp(ln$setting))),
       if (!is.null(why_row)) tags$p(tags$b("Why this driver. "), paste0(sub("\\.$", "", why_row$reason), ". "), src),
       what,
       if (!is.null(cp)) tagList(
