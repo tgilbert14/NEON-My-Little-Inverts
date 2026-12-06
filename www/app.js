@@ -226,6 +226,15 @@ function invRegisterHandlers() {
             });
           }
         } catch (e) {}
+        // Leaflet holds back a render that reached the picker while it was
+        // hidden (a ?site= load hides the splash) and draws it only when the
+        // widget's own resize() runs; a window resize does not call it. Without
+        // this, "change site" showed zoom buttons and no map.
+        try {
+          var el = document.getElementById("nationalPicker"),
+              w = el && window.HTMLWidgets && HTMLWidgets.find("#nationalPicker");
+          if (w && w.resize && el.clientWidth > 0) w.resize(el.clientWidth, el.clientHeight);
+        } catch (e) {}
       };
       requestAnimationFrame(kick);
       [80, 250, 500, 900].forEach(function (t) { setTimeout(kick, t); });
