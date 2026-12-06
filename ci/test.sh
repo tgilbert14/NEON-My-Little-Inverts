@@ -53,9 +53,13 @@ Rscript --vanilla scripts/check_derived_drift.R
 Rscript --vanilla scripts/test_climate.R
 Rscript --vanilla -e 'source("R/climate.R"); climate_ci_check("data", "aquatic", c("inv_density", "inv_ept_share"))'
 feed_tmp="$(mktemp -d)/annual_signals.rds"
-Rscript --vanilla scripts/build_annual_signals.R "$feed_tmp" >/dev/null
+Rscript --vanilla scripts/build_annual_signals.R "$feed_tmp" >"${feed_tmp%.rds}.log"
 Rscript --vanilla scripts/check_annual_signals.R "$feed_tmp"
 Rscript --vanilla scripts/test_annual_signals.R
+# The NEON boutNumber block the refresh run writes to its job summary and to
+# the review issue or pull request comment: its fixtures, and the block for the
+# build just above.
+bash scripts/test_bout_number_summary.sh "${feed_tmp%.rds}.log"
 
 # The release identity: its writer and the post-deploy probe pass their own
 # fixtures, and the committed identity and Pages receipt match the committed
