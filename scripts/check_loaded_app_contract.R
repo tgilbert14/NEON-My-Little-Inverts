@@ -1131,10 +1131,65 @@ done_calls <- grep("smtLoadDone(", js_code, fixed = TRUE, value = TRUE)
 count_body <- regmatches(text[["www/app.js"]],
                          regexpr("function animateCount\\(el\\) \\{[\\s\\S]*?\\n\\}",
                                  text[["www/app.js"]], perl = TRUE))
+js_nc <- paste(js_code, collapse = "\n")
+done_handler <- regmatches(js_nc, regexpr(
+  'invAddH\\("loadDone", function \\(msg\\) \\{[\\s\\S]*?\\n    \\}\\);', js_nc, perl = TRUE))
+
+# Focus after a load (2026-12-06): Mosquito's hero-band focus with Water
+# Chemistry's guard. The server marks the load that opened a site with
+# loadDone list(ok = TRUE), sent from session$onFlushed() after the flush that
+# renders the hero; every refused load sends list(), so it moves no focus. On
+# ok the browser focuses #heroStats .hero-band (tabindex -1) without scrolling
+# while the band's top is on screen, unless the person is already on a visible
+# control outside the splash and the map popup. The browser measurement is in
+# docs/BUILD-TEST-HANDOFF.md (2026-12-06).
+done_payloads <- function(e, flushed = FALSE) {
+  if (!is.call(e)) return(NULL)
+  out <- NULL
+  if (on_session(e[[1]], "sendCustomMessage") && length(e) >= 3L &&
+      identical(e[[2]], "loadDone")) {
+    out <- data.frame(payload = paste(deparse(e[[3]]), collapse = " "), flushed = flushed)
+  }
+  inner <- flushed || on_session(e[[1]], "onFlushed")
+  for (i in seq_along(e)[-1L]) {
+    if (!identical(e[[i]], quote(expr = ))) out <- rbind(out, done_payloads(e[[i]], inner))
+  }
+  out
+}
+payloads <- do.call(rbind, lapply(server_exprs, done_payloads))
+ok_sends <- if (is.null(payloads)) NULL else payloads[payloads$payload == "list(ok = TRUE)", , drop = FALSE]
+expect(!is.null(payloads) && nrow(ok_sends) == 1L && all(ok_sends$flushed) &&
+         all(payloads$payload[payloads$payload != "list(ok = TRUE)"] == "list()"),
+       "server.R: one loadDone carries ok = TRUE, sent from session$onFlushed() after a load; every other loadDone sends list()")
+expect(length(done_handler) == 1L &&
+         grepl("if \\(msg && msg\\.ok\\) \\{\\n        if \\(smtHeroFocusOff\\) smtHeroFocusOff\\(\\);\\n        if \\(!smtFocusHeroBand\\(\\)\\) smtFocusHeroOnNextRender\\(\\);\\n      \\}",
+               done_handler, perl = TRUE) &&
+         lengths(regmatches(js_nc, gregexpr("smtFocusHeroBand(", js_nc, fixed = TRUE))) == 2L,
+       "www/app.js: the loadDone handler focuses the hero band only when the server says ok, and nothing else calls smtFocusHeroBand()")
+focus_fn <- regmatches(js_nc, regexpr("function smtFocusHeroBand\\(\\) \\{[\\s\\S]*?\\n\\}", js_nc, perl = TRUE))
+at <- function(s, x) regexpr(x, s, fixed = TRUE)[[1]]
+guard_terms <- c("a !== document.body", "a !== document.documentElement", "a !== band",
+                 "document.contains(a)", "a.getClientRects().length > 0",
+                 'a.closest("#splash")', 'a.closest(".leaflet-popup")')
+expect(length(focus_fn) == 1L &&
+         at(focus_fn, 'document.querySelector("#heroStats .hero-band")') > 0L &&
+         all(vapply(guard_terms, function(x) at(focus_fn, x) > 0L, logical(1))) &&
+         at(focus_fn, "if (inUse) return true;") > 0L &&
+         at(focus_fn, "if (inUse) return true;") < at(focus_fn, 'band.setAttribute("tabindex", "-1");') &&
+         at(focus_fn, 'band.setAttribute("tabindex", "-1");') < at(focus_fn, "band.focus({ preventScroll: true })") &&
+         at(focus_fn, "if (top < 0 || top >= window.innerHeight) window.scrollTo(0, 0);") >
+           at(focus_fn, "band.focus({ preventScroll: true })"),
+       "www/app.js: smtFocusHeroBand() leaves a person on a visible control outside the splash and the map popup, then focuses the band (tabindex -1) without scrolling while its top is on screen")
+expect(grepl("#heroStats .hero-band:focus-visible { outline: 3px solid #0e8f9c; outline-offset: 5px; }",
+             inverts_css, fixed = TRUE) &&
+         grepl("#heroStats .hero-band:focus:not(:focus-visible) { outline: none; }",
+               inverts_css, fixed = TRUE),
+       "www/inverts.css: the focused hero band shows the picker's focus ring to keyboard users and none to pointer users")
 expect(length(done_calls) == 2L &&
          sum(grepl("^function smtLoadDone\\(", done_calls)) == 1L &&
-         sum(grepl('invAddH("loadDone", function (_msg) { smtLoadDone(); });',
-                   done_calls, fixed = TRUE)) == 1L &&
+         length(done_handler) == 1L &&
+         grepl("^invAddH\\(\"loadDone\", function \\(msg\\) \\{\\n      smtLoadDone\\(\\);\\n",
+               done_handler, perl = TRUE) &&
          length(count_body) == 1L && !grepl("smtLoadDone", count_body, fixed = TRUE),
        "www/app.js: only the loadDone handler calls smtLoadDone(); the hero count-up only counts")
 # After a ?site= load, "change site" showed the picker with zoom buttons only:
