@@ -232,8 +232,16 @@ server <- function(input, output, session) {
       mode = if (isTRUE(push)) "push" else "replace"
     )
     session$sendCustomMessage("invSaveSite", list(site = rv$site))
-    session$sendCustomMessage("countUp", list())
-    session$sendCustomMessage("loadDone", list())
+    # nav_select() above waits for the end of this flush, but a custom message
+    # goes out at once. Sent here, "ready" reached the browser before the tab
+    # switch and the hero, and a tab chosen in that moment was switched back
+    # when the flush landed. So the count-up and the ready message go after the
+    # flush (the browser handles messages in order): by "ready", the landing
+    # tab and the hero are applied.
+    session$onFlushed(function() {
+      session$sendCustomMessage("countUp", list())
+      session$sendCustomMessage("loadDone", list())
+    }, once = TRUE)
     invisible(TRUE)
   }
 
