@@ -864,6 +864,13 @@ button.qc-flag-click {
 .clim-table-wrap { overflow-x: auto; }
 .clim-table { font-size: 12.5px; width: 100%; }
 .clim-table th, .clim-table td { padding: 4px 6px; }
+/* On a phone the six columns of the driver table ran up to 29 px past the
+   modal at 390 px and 59 px at 360 px ("Corrected p" was cut off); smaller
+   type and padding keep them inside at both widths. */
+@media (max-width: 576px) {
+  .clim-table { font-size: 11.5px; }
+  .clim-table th, .clim-table td { padding: 3px 3px; }
+}
 .clim-note.clim-left-head { margin-bottom: 2px; }
 ul.clim-left { padding-left: 18px; margin-top: 0; }
 ul.clim-left li { margin-bottom: 3px; }
