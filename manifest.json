@@ -3233,13 +3233,13 @@
       "checksum": "890d66be1ad97c96dfede87c0be07e4c"
     },
     "R/annual_signals.R": {
-      "checksum": "38ef2e11bac30597a1af37657dac1da6"
+      "checksum": "bfc85dad3b6cc1ab77c9f2655fff7414"
     },
     "R/climate.R": {
       "checksum": "bb8fc3a7c76767fb7a75c3b961291e2b"
     },
     "R/inv_helpers.R": {
-      "checksum": "f328b30c7b2deafc6b1b36c482a17469"
+      "checksum": "8fa133bc4c743d5151e95e95d9183a45"
     },
     "R/report_pdf.R": {
       "checksum": "05ce4553008bbdddacd8b8979809f099"
@@ -3251,10 +3251,10 @@
       "checksum": "014972d4e53af63d387cb2323688d674"
     },
     "release/production-identity.json": {
-      "checksum": "fa0828df69e2e15810d641c29b754db8"
+      "checksum": "498303da0f236f7e7f2e3ee01fdd8a27"
     },
     "server.R": {
-      "checksum": "d4cc11da8e44a571bece4b75ee615187"
+      "checksum": "65b0ec9f3047e6ff9024684491d54027"
     },
     "ui.R": {
       "checksum": "4a3c95b9231414a382bba33ff34c6e6a"
