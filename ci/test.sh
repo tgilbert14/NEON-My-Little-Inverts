@@ -23,13 +23,17 @@ Rscript --vanilla -e 'source("scripts/inv_release_verifier.R"); summary <- inv_v
 Rscript --vanilla scripts/verify_refresh_candidate.R
 
 # The committed data family is exactly the publication allowlist: 34 site
-# bundles, the release contract and source receipt, three indexes and the demo
-# bundle. The refresh validator packages the same list; a stray file fails here.
+# bundles, the release contract and source receipt, three indexes, the demo
+# bundle, the yearly feed behind the climate card, and the climate layer's
+# weather file, driver table and aquatic settings. The refresh validator
+# packages the same list; a stray file fails here.
 expected_sites=(ARIK BARC BIGC BLDE BLUE BLWA CARI COMO CRAM CUPE FLNT GUIL HOPB KING LECO LEWI LIRO MART MAYF MCDI MCRA OKSR POSE PRIN PRLA PRPO REDB SUGG SYCA TECR TOMB TOOK WALK WLOU)
 expected_data=$({
   printf 'data/sites/%s.rds\n' "${expected_sites[@]}"
   printf '%s\n' data/release_contract.rds data/source_receipt.json data/site_index.rds \
-    data/cross_site.rds data/search_index.rds data-sample/demo.rds
+    data/cross_site.rds data/search_index.rds data-sample/demo.rds \
+    data/annual_signals.rds data/climate_aquatic.rds data/driver_priors.csv \
+    data/aquatic_settings.csv
 } | LC_ALL=C sort)
 actual_data=$(git ls-files -- data data-sample | LC_ALL=C sort)
 if [[ "$actual_data" != "$expected_data" ]]; then
@@ -42,6 +46,16 @@ echo "data inventory ok: $(printf '%s\n' "$actual_data" | wc -l | tr -d ' ') fil
 # The committed site index, cross-site index, search index and demo bundle
 # must be what the committed site bundles produce.
 Rscript --vanilla scripts/check_derived_drift.R
+
+# The climate driver card: the shared climate layer (version 2026-12-2) passes
+# its own tests and is published whole; the yearly feed it reads is what the
+# committed bundles give; and the feed and the card keep their rules.
+Rscript --vanilla scripts/test_climate.R
+Rscript --vanilla -e 'source("R/climate.R"); climate_ci_check("data", "aquatic", c("inv_density", "inv_ept_share"))'
+feed_tmp="$(mktemp -d)/annual_signals.rds"
+Rscript --vanilla scripts/build_annual_signals.R "$feed_tmp" >/dev/null
+Rscript --vanilla scripts/check_annual_signals.R "$feed_tmp"
+Rscript --vanilla scripts/test_annual_signals.R
 
 # The release identity: its writer and the post-deploy probe pass their own
 # fixtures, and the committed identity and Pages receipt match the committed

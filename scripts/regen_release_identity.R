@@ -32,8 +32,8 @@ identity_file <- "release/production-identity.json"
 # writer stops if they disagree.
 published <- c(
   "global.R", "ui.R", "server.R",
-  "R/inv_helpers.R", "R/report_pdf.R", "R/sampling_notes.R",
-  "R/site_metadata.R",
+  "R/annual_signals.R", "R/climate.R", "R/inv_helpers.R", "R/report_pdf.R",
+  "R/sampling_notes.R", "R/site_metadata.R",
   inv_list_release_files(".", "www"),
   inv_list_release_files(".", "data"),
   inv_list_release_files(".", "data-sample")

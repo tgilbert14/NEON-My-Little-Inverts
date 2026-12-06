@@ -124,6 +124,8 @@ make_fixture <- function(root, reverse = FALSE) {
     "global.R" = "fixture global\n",
     "ui.R" = "fixture ui\n",
     "server.R" = "fixture server\n",
+    "R/annual_signals.R" = "fixture yearly signals\n",
+    "R/climate.R" = "fixture climate layer\n",
     "R/inv_helpers.R" = "fixture app helper\n",
     "R/report_pdf.R" = "fixture report helper\n",
     "R/sampling_notes.R" = "fixture sampling notes\n",
@@ -330,8 +332,9 @@ make_fixture <- function(root, reverse = FALSE) {
   saveRDS(contract, file.path(root, "data", "release_contract.rds"), version = 3)
 
   runtime_files <- sort(c(
-    "global.R", "ui.R", "server.R", "R/inv_helpers.R", "R/report_pdf.R",
-    "R/sampling_notes.R", "R/site_metadata.R", "www/app.js",
+    "global.R", "ui.R", "server.R", "R/annual_signals.R", "R/climate.R",
+    "R/inv_helpers.R", "R/report_pdf.R", "R/sampling_notes.R",
+    "R/site_metadata.R", "www/app.js",
     "www/assets/poster.webp", "data/site_index.rds", "data/cross_site.rds",
     "data/search_index.rds", "data/source_receipt.json",
     "data/release_contract.rds", bundle_paths, "data-sample/demo.rds"

@@ -388,6 +388,10 @@ jobs:
           set -euo pipefail
           Rscript --vanilla scripts/build_cross_site.R
           Rscript --vanilla scripts/build_search_index.R
+          # The yearly feed behind the climate card. The climate layer's weather
+          # file, driver table and aquatic settings are committed static copies:
+          # no step here deletes or rebuilds them, and they are published as is.
+          Rscript --vanilla scripts/build_annual_signals.R
           INV_MANIFEST_PHASE=prestamp Rscript --vanilla scripts/write_manifest.R
 
       - name: Build and verify the exact Pages and Connect release identity
@@ -434,6 +438,9 @@ jobs:
           Rscript --vanilla scripts/test_inv_release_verifier.R
           Rscript --vanilla scripts/check_loaded_app_contract.R
           Rscript --vanilla scripts/verify_refresh_candidate.R "$RUNNER_TEMP/committed-site-index.rds"
+          Rscript --vanilla scripts/test_climate.R
+          Rscript --vanilla -e 'source("R/climate.R"); climate_ci_check("data", "aquatic", c("inv_density", "inv_ept_share"))'
+          Rscript --vanilla scripts/test_annual_signals.R
           # shellcheck disable=SC2016
           Rscript --vanilla -e 'source("global.R"); source("ui.R"); candidate <- source("server.R")$value; stopifnot(inherits(ui, "shiny.tag.list") || inherits(ui, "shiny.tag"), is.function(candidate))'
           node --check www/app.js
@@ -445,7 +452,7 @@ jobs:
         run: |
           set -euo pipefail
           expected_sites=(ARIK BARC BIGC BLDE BLUE BLWA CARI COMO CRAM CUPE FLNT GUIL HOPB KING LECO LEWI LIRO MART MAYF MCDI MCRA OKSR POSE PRIN PRLA PRPO REDB SUGG SYCA TECR TOMB TOOK WALK WLOU)
-          release_paths=(data/release_contract.rds data/source_receipt.json data/site_index.rds data/cross_site.rds data/search_index.rds data-sample/demo.rds release/production-identity.json docs/release.json manifest.json)
+          release_paths=(data/release_contract.rds data/source_receipt.json data/site_index.rds data/cross_site.rds data/search_index.rds data/annual_signals.rds data/climate_aquatic.rds data/driver_priors.csv data/aquatic_settings.csv data-sample/demo.rds release/production-identity.json docs/release.json manifest.json)
           for site in "${expected_sites[@]}"; do
             release_paths+=("data/sites/${site}.rds")
           done
@@ -501,7 +508,7 @@ jobs:
             exit 1
           fi
           expected_sites=(ARIK BARC BIGC BLDE BLUE BLWA CARI COMO CRAM CUPE FLNT GUIL HOPB KING LECO LEWI LIRO MART MAYF MCDI MCRA OKSR POSE PRIN PRLA PRPO REDB SUGG SYCA TECR TOMB TOOK WALK WLOU)
-          release_paths=(data/release_contract.rds data/source_receipt.json data/site_index.rds data/cross_site.rds data/search_index.rds data-sample/demo.rds release/production-identity.json docs/release.json manifest.json)
+          release_paths=(data/release_contract.rds data/source_receipt.json data/site_index.rds data/cross_site.rds data/search_index.rds data/annual_signals.rds data/climate_aquatic.rds data/driver_priors.csv data/aquatic_settings.csv data-sample/demo.rds release/production-identity.json docs/release.json manifest.json)
           for site in "${expected_sites[@]}"; do
             release_paths+=("data/sites/${site}.rds")
           done
