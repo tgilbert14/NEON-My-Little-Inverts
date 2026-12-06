@@ -227,8 +227,9 @@ CSV (`sampling_notes`, `streon_reach_samples`) and the notes CSV all read
   release verifier accepts the base opportunity columns, the base followed by
   the two laboratory-effort columns, or those followed by `boutNumber`, checks
   its domain, and replays it from the raw field table (NA where the raw table
-  has no such column). The committed `RELEASE-2026` bundles do not carry it, so
-  the yearly number below sets each bout's season from its date.
+  has no such column). It never sets a season: the yearly number below takes
+  every bout's season from its date. The committed `RELEASE-2026` bundles do
+  not carry it.
 
 ## The yearly number behind the climate driver card
 
@@ -254,17 +255,16 @@ What the yearly number is:
 - **Set against the site's usual for each bout season.** Each bout's value
   minus the site's mean for that bout season (the first, second or third bout
   of the year), averaged over the year's bouts, so a year that missed a bout is
-  not read as a change. At a site where the bundle gives every bout with a
-  practical sample one `boutNumber` and the numbers rise with the date, the
-  seasons are NEON's numbers. Otherwise, at the whole site (the column absent,
-  all NA, missing for one such bout, or out of date order), they come from the
-  collection dates: K is the most common number of bouts in a year (ties to
-  the larger); a year with K bouts numbers them by date; each season's centre
-  is the median day of year over those years; a year with fewer bouts keeps
-  their order and takes the nearest distinct seasons; a year with more gives
-  each bout its nearest season. The committed bundles take the date path at
-  all 34 sites, and on them NEON's path, given numbers that match the date
-  rule, builds the same feed.
+  not read as a change. Every bout's season comes from its collection date, at
+  every site: K is the most common number of bouts in a year (ties to the
+  larger); a year with K bouts numbers them by date; each season's centre is
+  the median day of year over those years; a year with fewer bouts keeps their
+  order and takes the nearest distinct seasons; a year with more gives each
+  bout its nearest season. NEON's `boutNumber` never sets a season, so the
+  feed does not change on the day the column first arrives (lead decision,
+  2026-12-05). Where a bundle carries it, `scripts/build_annual_signals.R`
+  prints per site how many bouts it numbers differently from the date rule,
+  for the person who reviews the refresh; that never fails the build.
 - **Thin years.** A year is thin with fewer than 2 bouts or 4 usable samples in
   the stratum, or when another sampler replaced this one in one of that year's
   bouts (a sampler used beside it in the same bout, such as snag beside core at
@@ -291,9 +291,11 @@ What it is not:
 
 Every row's note names its stratum, and the thin rule, units and signal
 sentences travel with the file. `scripts/test_annual_signals.R` tests the bout
-rule, both bout-season paths, the stratum and thin rules, the committed feed
-and the card lines; `scripts/check_annual_signals.R` proves the committed feed
-equals a fresh build.
+rule, that `boutNumber` (absent, all NA, or numbered against the date rule)
+leaves the feed unchanged, the count of bouts it numbers differently, the
+stratum and thin rules, the committed feed and the card lines;
+`scripts/check_annual_signals.R` proves the committed feed equals a fresh
+build.
 
 ## Acceptance invariants
 

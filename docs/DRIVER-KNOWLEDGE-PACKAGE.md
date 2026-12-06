@@ -230,15 +230,17 @@ and the inventory in `ci/test.sh`. The producer removes files only by name, so
 the static files survive a refresh, and the validator rebuilds and tests the
 feed.
 
-### 11. A field the yearly number needs can be missing from the bundle
+### 11. A field no one has seen must not move the yearly number
 
 The yearly number needs each bout's season, and the bundles never kept NEON's
-`boutNumber`. The committed release uses a stated date rule with fixtures. No
-one has confirmed that every release publishes the field, so it is optional:
-the producer carries it when the field table has it, a missing column never
-stops a fetch, and a site takes NEON's numbers only where they are complete and
-rise with the date. A test shows both paths build the same feed on the
-committed bundles.
+`boutNumber`. Every season comes from a stated date rule with fixtures. No one
+has confirmed that every release publishes the field or how NEON fills it, so
+it is optional and never sets a season: the producer carries it when the field
+table has it, a missing column never stops a fetch, and the feed does not
+change on the day it first arrives. Where it is present, the feed builder
+prints per site how many bouts it numbers differently from the date rule, for
+the person who reviews the refresh. A test shows that no column, an all-NA
+column and numbers that differ from the date rule build the same feed.
 
 ## Driver updates on closure
 

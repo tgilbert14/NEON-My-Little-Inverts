@@ -340,12 +340,14 @@ macOS arm64, 2026-12-05):
    reach dries in dry years. The weather pixel caveat prints at nine sites:
    snow higher in the catchment at BLDE, COMO, MCRA, REDB, TECR and WLOU, and a
    far larger drainage at ARIK, BLUE and SYCA.
-4. All 34 sites have 3 bouts in their usual year. NEON's `boutNumber` is
-   optional: the producer carries it when the field table has it, and a missing
-   column never stops a fetch. The committed bundles do not carry it, so bout
-   seasons come from the collection dates at all 34 sites;
-   `scripts/test_annual_signals.R` shows that no column, an all-NA column and
-   numbers that match the date rule build the same feed.
+4. All 34 sites have 3 bouts in their usual year. Bout seasons come from the
+   collection dates at every site. NEON's `boutNumber` is optional and never
+   sets a season: the producer carries it when the field table has it, a
+   missing column never stops a fetch, and where it is present the feed builder
+   prints per site how many bouts it numbers differently from the date rule.
+   The committed bundles do not carry it. `scripts/test_annual_signals.R` shows
+   that no column, an all-NA column and numbers that differ from the date rule
+   at 39 of 902 bouts build the same feed.
 
 Not checked here: NEON's own `boutNumber` values (no raw table was read for this
 change), and how the date rule meets NEON's 2026 sampling windows. No
