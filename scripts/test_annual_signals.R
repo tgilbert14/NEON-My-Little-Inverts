@@ -224,6 +224,7 @@ lead_of <- function(test) if (is.null(test$links)) NULL else test$links[test$lin
 sites <- sort(unique(feed$site))
 check(length(sites) == 34L, "the feed covers the 34 sites")
 tally <- list()
+pixel <- list()
 for (site in sites) for (signal in names(INV_SIGNALS_CARD_WORDS)) {
   k <- card(site, signal)
   ln <- k$lines
@@ -238,25 +239,50 @@ for (site in sites) for (signal in names(INV_SIGNALS_CARD_WORDS)) {
   L <- lead_of(k$test)
   if (!is.null(L) && nrow(L) && !is.na(L$n) && L$n < 6L)
     check(!any(grepl("r = ", text, fixed = TRUE)), sprintf("%s: no r under 6 year-pairs", label))
-  if (identical(ln$tier, "none"))
+  if (identical(ln$tier, "none")) {
     check(grepl("^No weather driver is stated for ", ln$driver), sprintf("%s: a card with no driver says so", label))
+    check(!is.null(ln$caveat) && grepl("^Waiting for .+[.]$", ln$caveat), sprintf("%s: a card with no driver says what it waits for", label))
+  }
+  if (!is.null(ln$pixel_caveat)) pixel[[label]] <- c(site = site, text = ln$pixel_caveat)
   tally[[label]] <- ln$tier
 }
+# The weather pixel caveat (layer 2026-12-3): the snow caveat at the six snow-fed
+# sites and the drainage caveat at the three sites that drain a far larger area,
+# on every card at those nine sites and nowhere else.
+pixel <- do.call(rbind, pixel)
+check(identical(sort(unique(pixel[, "site"])), sort(CLIMATE_AQUATIC_PIXEL_CAVEAT_SITES)) &&
+        length(CLIMATE_AQUATIC_PIXEL_CAVEAT_SITES) == 9L,
+      "the pixel caveat prints at the nine sites the layer names, and nowhere else")
+check(all(pixel[pixel[, "site"] %in% CLIMATE_AQUATIC_SNOW_CAVEAT_SITES, "text"] == CLIMATE_AQUATIC_PIXEL_CAVEAT) &&
+        all(pixel[pixel[, "site"] %in% CLIMATE_AQUATIC_BASIN_CAVEAT_SITES, "text"] == CLIMATE_AQUATIC_BASIN_CAVEAT),
+      "snow-fed sites print the snow caveat and the three large-basin sites the drainage caveat")
+check(nrow(pixel) == length(INV_SIGNALS_CARD_WORDS) * length(CLIMATE_AQUATIC_PIXEL_CAVEAT_SITES),
+      "both cards at each of those sites carry it")
 syca <- card("SYCA", "inv_ept_share")
 check(identical(lead_of(syca$test)$driver, "precip_winter") &&
-        identical(syca$lines$driver, "Expected main driver: October to March rain."),
-      "SYCA's spring bouts test EPT share against the winter rain before them")
+        identical(syca$lines$driver, "Expected main driver: October to March rain.") &&
+        identical(syca$lines$caveat, "5 of 6 years so far.") &&
+        identical(syca$lines$pixel_caveat, CLIMATE_AQUATIC_BASIN_CAVEAT),
+      "SYCA's spring bouts test EPT share against the winter rain before them, with 5 of the 6 years a test needs")
 late <- card("SYCA", "inv_ept_share", month = 9L)
 check(identical(late$lines$tier, "none"), "a late-summer survey month would leave SYCA with no stated driver, so the month is passed through")
 como <- card("COMO", "inv_density")
-check(identical(lead_of(como$test)$driver, "swe_max_mm") && !is.null(como$lines$pixel_caveat),
-      "COMO tests collection density against peak snow and carries the pixel caveat")
+check(identical(lead_of(como$test)$driver, "swe_max_mm") &&
+        identical(como$lines$driver, "Expected main driver: peak snow water (modelled).") &&
+        grepl("^No clear link yet in these 8 years, 2017 to 2024: ", como$lines$caveat) &&
+        identical(como$lines$pixel_caveat, CLIMATE_AQUATIC_PIXEL_CAVEAT),
+      "COMO tests collection density against peak snow, shows no clear link yet and carries the snow caveat")
 cram <- card("CRAM", "inv_density")
-check(identical(cram$lines$tier, "none") && grepl("^Waiting for ", cram$lines$caveat),
-      "a lake states no driver for collection density and says what it waits for")
+check(identical(cram$lines$tier, "none") && identical(cram$lines$caveat, "Waiting for ice-off date."),
+      "a lake states no driver for collection density and waits for the ice-off date")
 cram_ept <- card("CRAM", "inv_ept_share")
-check(identical(cram_ept$lines$tier, "none") && grepl("not published for lakes", cram_ept$lines$driver),
-      "the EPT share card at a lake says the share is not published there")
+check(identical(cram_ept$lines$tier, "none") && grepl("not published for lakes", cram_ept$lines$driver) &&
+        identical(cram_ept$lines$caveat, "Waiting for enough mayflies, stoneflies and caddisflies in the samples to publish a share."),
+      "the EPT share card at a lake says the share is not published there and what would change that")
+redb_ept <- card("REDB", "inv_ept_share")
+check(identical(redb_ept$lines$tier, "none") &&
+        identical(redb_ept$lines$caveat, "Waiting for evidence that this reach dries in dry years."),
+      "REDB states no driver for EPT share and waits for evidence that the reach dries in dry years")
 
 tiers <- unlist(tally)
 cat(sprintf("Card tiers over %d site-responses: %s\n", length(tiers),
