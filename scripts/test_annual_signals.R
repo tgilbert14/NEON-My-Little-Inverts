@@ -93,10 +93,12 @@ check(identical(date_seasons_in("SYCA", 2019L), c(1L, 2L, 2L, 3L)), "SYCA 2019's
 check(identical(date_seasons_in("MAYF", 2014L), 3L), "MAYF's first bout, November 2014, is the autumn season")
 
 # Both paths give the same feed on the committed bundles. NEON's boutNumber is
-# optional, so the feed is built four ways: with no column (as committed), with
+# optional, so the feed is built five ways: with no column (as committed), with
 # an all-NA column, with a column that numbers each bout as the date rule does
-# (NEON's path), and with that column missing one practical bout at SYCA (the
-# date path again, for that site only).
+# (NEON's path), with that column missing one practical bout at SYCA (the date
+# path again, for that site only), and with no number on the bouts in which no
+# planned sample was taken (NEON's path still: the rule asks for a number only
+# where a sample was taken).
 contract <- readRDS("data/release_contract.rds")
 all_sites <- as.character(contract$site_ids)
 committed <- stats::setNames(lapply(all_sites, function(site) {
@@ -130,6 +132,21 @@ gap_syca$SYCA$opportunities$boutNumber[as.character(o$eventID) == as.character(o
 check(identical(unname(bout_sources(gap_syca)[["SYCA"]]), "bout season from collection dates (not one boutNumber per bout)") &&
         sum(bout_sources(gap_syca) == "NEON boutNumber") == 33L && identical(build(gap_syca), on_dates),
       "one unnumbered bout sends SYCA alone to the date path, and the feed is unchanged")
+none_taken <- lapply(numbered, function(b) {
+  o <- b$opportunities
+  taken <- unique(as.character(o$eventID[inv_design_rows(o) & o$sampling_practical %in% TRUE]))
+  b$opportunities$boutNumber[!(as.character(o$eventID) %in% taken)] <- NA_integer_
+  b
+})
+unnumbered <- sum(vapply(names(numbered), function(s) {
+  was <- numbered[[s]]$opportunities$boutNumber
+  now <- none_taken[[s]]$opportunities
+  length(unique(as.character(now$eventID[is.na(now$boutNumber) & !is.na(was)])))
+}, integer(1)))
+check(unnumbered > 0L && all(bout_sources(none_taken) == "NEON boutNumber") &&
+        identical(build(none_taken), on_dates),
+      sprintf("with no number on the %d bouts that took no sample, all %d sites keep NEON's path and the feed is unchanged",
+              unnumbered, length(none_taken)))
 
 for (site in c("WALK", "KING", "CUPE")) {
   o <- bundle(site)
