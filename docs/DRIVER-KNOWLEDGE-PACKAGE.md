@@ -220,6 +220,24 @@ The bundle already retains NEON's verbatim field `dataQF` by `sampleID`. Joining
 it to the opportunity ledger at runtime marks flagged event strata on the chart
 and in the strata CSV with no schema bump and no rebuild from the raw source.
 
+### 10. A static file in `data/` has to join the release allowlist
+
+The refresh validator packages only an allowlisted data family, and `check`
+requires the committed `data/` and `data-sample/` files to equal that list. The
+climate layer's three static files and the yearly feed therefore joined both
+`release_paths` lists in `refresh-data.yml`, `scripts/verify_refresh_candidate.R`
+and the inventory in `ci/test.sh`. The producer removes files only by name, so
+the static files survive a refresh, and the validator rebuilds and tests the
+feed.
+
+### 11. A field the product publishes can be missing from the bundle
+
+The yearly number needs each bout's season, and the bundles never kept NEON's
+`boutNumber`. The committed release uses a stated date rule with fixtures; the
+source contract now requires the field and the producer writes it, so the first
+full fetch replaces the rule wherever NEON's numbers are complete and rise with
+the date.
+
 ## Driver updates on closure
 
 When the release closes, update the app-local handoff and the central register,
