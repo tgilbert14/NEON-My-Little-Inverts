@@ -47,7 +47,7 @@ echo "data inventory ok: $(printf '%s\n' "$actual_data" | wc -l | tr -d ' ') fil
 # must be what the committed site bundles produce.
 Rscript --vanilla scripts/check_derived_drift.R
 
-# The climate driver card: the shared climate layer (version 2026-12-2) passes
+# The climate driver card: the shared climate layer (version 2026-12-3) passes
 # its own tests and is published whole; the yearly feed it reads is what the
 # committed bundles give; and the feed and the card keep their rules.
 Rscript --vanilla scripts/test_climate.R

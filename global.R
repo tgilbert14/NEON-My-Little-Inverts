@@ -273,7 +273,7 @@ DATA_THROUGH <- if (!is.null(SITE_INDEX) && nrow(SITE_INDEX)) local({
 
 # ---------------------------------------------------------------------------
 # The climate driver card on the Event strata tab. R/climate.R is the suite's
-# shared layer (version 2026-12-2): Daymet weather at each aquatic site's own
+# shared layer (version 2026-12-3): Daymet weather at each aquatic site's own
 # coordinates and the stated driver table, data/driver_priors.csv. The yearly
 # numbers are this app's feed, data/annual_signals.rds (R/annual_signals.R),
 # the same file the Atlas reads. A missing or failing file hides the card and
