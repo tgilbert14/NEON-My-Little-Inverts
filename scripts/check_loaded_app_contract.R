@@ -1044,6 +1044,60 @@ expect(grepl("label_positions(", text[["server.R"]], fixed = TRUE) &&
          !grepl("output_climScatter", text[["server.R"]], fixed = TRUE),
        "the card's scatter places year labels with label_positions() and never reads its width")
 
+# Layer 2026-12-4: the card's page text keeps each statistic on one line. Every
+# card line, the detail's setting line and its "in context" sentence pass
+# through climate_nbsp() where they become HTML, so a phone cannot break "r =",
+# "p =" or a degree value from its number. The "Why this driver" line is table
+# text with no statistic and takes no call. Read from server.R's parse tree.
+nbsp_exprs <- parse(path("server.R"), keep.source = FALSE)
+nbsp_fn <- function(e) if (is.call(e)) paste(deparse(e[[1]]), collapse = "") else ""
+nbsp_text <- function(e) paste(deparse(e, width.cutoff = 500L), collapse = " ")
+nbsp_find <- function(e, pred) {
+  hits <- list()
+  visit <- function(x) {
+    if (is.call(x)) {
+      if (pred(x)) hits[[length(hits) + 1L]] <<- x
+      for (i in seq_along(x)[-1]) if (!identical(x[[i]], quote(expr = ))) visit(x[[i]])
+    } else if (is.expression(x) || is.list(x) || is.pairlist(x)) {
+      for (i in seq_along(x)) if (!identical(x[[i]], quote(expr = ))) visit(x[[i]])
+    }
+  }
+  visit(e)
+  hits
+}
+nbsp_unnamed <- function(call) {
+  a <- as.list(call)[-1]
+  nm <- names(a)
+  if (is.null(nm)) a else a[!nzchar(nm)]
+}
+nbsp_card <- nbsp_find(nbsp_exprs, function(e) nbsp_fn(e) %in% c("<-", "=") &&
+                         identical(nbsp_text(e[[2]]), "output$climateDriver"))
+nbsp_divs <- if (length(nbsp_card) == 1L) nbsp_find(nbsp_card[[1]], function(e)
+  nbsp_fn(e) == "div" && grepl("ec-clim-line", nbsp_text(e$class %||% ""), fixed = TRUE)) else list()
+nbsp_lines <- if (length(nbsp_card) == 1L) nbsp_find(nbsp_card[[1]], function(e)
+  nbsp_fn(e) == "line" && grepl("^ln\\$", nbsp_text(e[[3]] %||% ""))) else list()
+expect(length(nbsp_card) == 1L && length(nbsp_divs) == 1L &&
+         all(vapply(nbsp_divs, function(d) {
+           u <- nbsp_unnamed(d); length(u) == 1L && nbsp_fn(u[[1]]) == "climate_nbsp"
+         }, logical(1))) && length(nbsp_lines) == 5L,
+       "the card's line() helper prints climate_nbsp(x), and all five card lines go through it")
+nbsp_detail <- nbsp_find(nbsp_exprs, function(e) nbsp_fn(e) == "observeEvent" &&
+                           identical(nbsp_text(e[[2]]), "input$climDetail"))
+nbsp_ctx <- if (length(nbsp_detail) == 1L) nbsp_find(nbsp_detail[[1]], function(e)
+  nbsp_fn(e) == "tags$p" && identical(e$class, "clim-context")) else list()
+expect(length(nbsp_ctx) == 1L && length(nbsp_unnamed(nbsp_ctx[[1]])) == 1L &&
+         nbsp_fn(nbsp_unnamed(nbsp_ctx[[1]])[[1]]) == "climate_nbsp",
+       "the detail's \"in context\" sentence passes through climate_nbsp()")
+nbsp_set <- if (length(nbsp_detail) == 1L) nbsp_find(nbsp_detail[[1]], function(e)
+  nbsp_fn(e) == "tags$b" && grepl("ln$setting", nbsp_text(e), fixed = TRUE)) else list()
+expect(length(nbsp_set) == 1L && identical(nbsp_text(nbsp_unnamed(nbsp_set[[1]])[[1]]), "climate_nbsp(ln$setting)"),
+       "the detail's setting line is tags$b(climate_nbsp(ln$setting))")
+nbsp_why <- if (length(nbsp_detail) == 1L) nbsp_find(nbsp_detail[[1]], function(e)
+  nbsp_fn(e) == "tags$p" && grepl("Why this driver", nbsp_text(e), fixed = TRUE)) else list()
+expect(length(nbsp_why) == 1L &&
+         !length(nbsp_find(nbsp_why[[1]], function(e) nbsp_fn(e) == "climate_nbsp")),
+       "the \"Why this driver\" line is table text and takes no climate_nbsp() call")
+
 # Chart widths are steadied (Small Mammal pull request 111): no chart reads its
 # width from session$clientData; one observer per chart keeps a width until it
 # moves by 24 px, and every id a chart asks for is one that is watched.

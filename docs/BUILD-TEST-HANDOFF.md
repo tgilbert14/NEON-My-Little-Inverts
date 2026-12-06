@@ -1,5 +1,70 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-06: shared layer 2026-12-4, statistics kept on one line, and the CI guard (America/Phoenix)
+
+- Branch `layer/2026-12-4` from `origin/main` at `5c03a45`, for a draft pull
+  request to `main`. Nothing is merged. A bounded worker for the lead.
+- The five layer files copied byte for byte from the 2026-12-4 release:
+  `R/climate.R` (`e30e92d5`), `data/driver_priors.csv` (`97cccfda`),
+  `data/climate_aquatic.rds` (`63df4bb4`), `data/aquatic_settings.csv`
+  (`83f47d26`) and `scripts/test_climate.R` (`14b198e3`; 85 checks pass, 5
+  skip in an app copy). `climate_ci_check()` passes. The release is wording
+  only: no card changes tier and no number moves.
+- The one card line that changes, SYCA's collection density (also its "Why
+  this driver" text), read off the page at 375 and 1440 px:
+  - before: "No weather driver is stated for collection density here. Rain
+    totals mix floods that scour the bed and drying that shrinks it; the
+    three-year Sycamore Creek record shows a seasonal cycle that floods did
+    little to alter."
+  - after: "No weather driver is stated for collection density here. Rain
+    totals mix floods that scour the bed and drying that shrinks it; a
+    three-year record at one desert stream showed a seasonal cycle that floods
+    did little to alter."
+  No test pinned the old sentence (searched `scripts/`, `server.R`,
+  `global.R` and `R/`), so none changed for it.
+- `climate_nbsp()` on the page text: the card's `line()` helper
+  (`server.R:779`), which prints the five card lines (`:781-785`); the
+  detail's "in context" sentence (`:864`); the detail's setting line (`:892`).
+  Not the "Why this driver" line (`:893`). The app prints no statistic of its
+  own as HTML text, so nothing else is wrapped.
+- `scripts/check_loaded_app_contract.R`: four new checks (186, was 182), read
+  from the parse tree. The first fails on `5c03a45`; each of the others fails
+  on a copy with its one call removed (or, for the why line, added), and the
+  first also on a copy where one card line bypasses `line()`.
+- Measured (Playwright Chromium, `git archive` of `5c03a45` and the branch,
+  `INV_LIVE=0`, no NEON token, outside requests refused), WLOU and COMO on the
+  Event strata tab, the card and the detail:
+
+  | | `5c03a45` | branch |
+  | --- | --- | --- |
+  | 375 px: statistics, lines, broke | 5 on 3 lines, 1 broke (COMO "r = ±0.71") | 5 on 3, 0 |
+  | 1440 px | 5 on 3, 0 broke | 5 on 3, 0 |
+  | card from 320 to 430 px, 1 px steps | WLOU broke at 27 widths, COMO at 38 | 0 and 0 |
+  | statistics holding a no-break space | 0 of 10 | 10 of 10 |
+  | console or page errors (with SYCA) | 0 | 0 |
+
+- CI template from TG-Data-Apps `990deec`: `ci/parse.R` runs
+  `ci/setter-priority.R` ("setters ok: 26 observers in 9 R files"), and
+  `ci/local.sh` runs `ci/phone.mjs` after `boot.sh`. `ci/app.conf` sets
+  `PHONE_SITES="SYCA HOPB"`, `PHONE_PICKER="map #nationalPicker"` and
+  `PHONE_ENV="INV_LIVE=0"`. `ci/setter-priority.allow` is empty. The 15
+  shared files equal the template byte for byte.
+- Release identity:
+  `sha256:25a5bc12d12e650361546216c93f5a52a116f4a9497de14963a24e63e0bf1a20`
+  at `5c03a45`, now
+  `sha256:e263469d6a5b7bebeb373304c0aca360f37180311150073418c54388fbbc4b57`,
+  by `node ci/manifest.mjs fix` (its PRE_FIX); six manifest checksums. No
+  bundle, release contract or package record changed.
+- `BOOT_PORT=7841 bash ci/local.sh` passed: "phone ok: ?site=SYCA, then HOPB
+  through the picker, at 390 px; the band named HOPB 530 ms after Explore; no
+  update refused". With `NODE_PATH=/nonexistent` it passed and the phone
+  session skipped with one line.
+- Left as they are: the version mentions in `README.md`, `ci/test.sh`,
+  `docs/EXPERT-REVIEW.md`, `global.R` and `scripts/test_annual_signals.R`.
+- Not verified: WebKit and Firefox, a real phone, the deployed app.
+- Left: the `check` run on the pull request, the lead's review and merge, and
+  the `live` workflow after the merge.
+
 ## 2026-12-06: the overlay's 5 s lift is stored, and its note is reset at each start (America/Phoenix)
 
 - Branch `fix/overlay-timer` from `origin/main` at `bb6ced2`, for a draft pull
