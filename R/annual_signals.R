@@ -78,9 +78,12 @@ INV_IMPRACTICAL_WORDS <- data.frame(
   stringsAsFactors = FALSE)
 
 # ---- bout seasons ------------------------------------------------------------
-# NEON numbers the bouts of each year in inv_fieldData boutNumber. The bundles
-# of RELEASE-2026 do not carry it (the producer writes it from the next
-# refresh on), so until then each design event's season comes from its date:
+# NEON can number the bouts of each year in inv_fieldData boutNumber. It is not
+# a required source column: the producer carries it when the field table has
+# it and writes NA when it does not, and the committed RELEASE-2026 bundles do
+# not carry it. A site whose bundle lacks it, leaves any bout with a practical
+# sample unnumbered, or numbers bouts against the date takes every season from
+# its dates instead:
 #   1. A bout is one design event (inv_site_events()), including a bout in which
 #      every planned sample was impractical.
 #   2. K is the most common number of bouts in a calendar year at the site
@@ -138,6 +141,7 @@ inv_neon_bout_numbers <- function(opportunities, events) {
   design <- inv_design_rows(opportunities)
   event <- as.character(opportunities$eventID)
   bout <- suppressWarnings(as.numeric(opportunities$boutNumber))
+  if (!any(design & is.finite(bout))) return(refuse("the bundle's boutNumber is empty"))
   valid <- design & !is.na(event) & is.finite(bout) & bout >= 1 & bout == round(bout)
   one <- tapply(bout[valid], event[valid], function(v) {
     if (length(unique(v)) == 1L) v[[1L]] else NA_real_

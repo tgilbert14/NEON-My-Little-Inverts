@@ -382,12 +382,16 @@ INV_PRIMARY_KEYS <- list(
 
 # In addition to the official keys, require every field the current builder
 # consumes and the provenance columns neonUtilities appends while stacking.
+# inv_fieldData boutNumber is read when the field table has it and is not
+# required: no one has confirmed every release publishes it, so a table
+# without it passes, the producer writes NA, and the yearly numbers set each
+# bout's season from its date (R/annual_signals.R).
 INV_REQUIRED_COLUMNS <- list(
   inv_fieldData = unique(c(
     INV_PRIMARY_KEYS$inv_fieldData,
     "uid", "siteID", "collectDate", "decimalLatitude", "decimalLongitude",
     "elevation", "aquaticSiteType", "benthicArea", "sampleCondition",
-    "samplingImpractical", "boutNumber", INV_VF_QC_COLUMNS$inv_fieldData,
+    "samplingImpractical", INV_VF_QC_COLUMNS$inv_fieldData,
     "publicationDate", "release"
   )),
   inv_persample = unique(c(

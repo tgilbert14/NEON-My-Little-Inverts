@@ -828,11 +828,29 @@ bad <- valid
 bad$inv_fieldData$collectDate <- NULL
 expect_error(inv_validate_source(bad), "missing required column.*collectDate")
 
-# The yearly numbers set each bout's season from NEON's boutNumber, so a fetch
-# whose field table lost it stops here instead of shipping bundles without it.
-bad <- valid
-bad$inv_fieldData$boutNumber <- NULL
-expect_error(inv_validate_source(bad), "missing required column.*boutNumber")
+# NEON's boutNumber is carried when the field table has it and is never
+# required: a field table without it, or with it blank, passes unchanged. The
+# synthetic .DNA inventory hashes every field column, so each variant is
+# checked against its own, as the fixture's is above.
+validate_own_dna <- function(src) {
+  keep <- INV_DNA_FAMILY_EXPECTATION
+  on.exit(INV_DNA_FAMILY_EXPECTATION <<- keep)
+  INV_DNA_FAMILY_EXPECTATION <<- inv_dna_family_inventory(src)$audit
+  inv_validate_source(src)
+}
+seg_counts <- function(s) {
+  s$segregation[setdiff(names(s$segregation), "dna_family_quarantine")]
+}
+no_bout <- valid
+no_bout$inv_fieldData$boutNumber <- NULL
+no_bout_summary <- validate_own_dna(no_bout)
+expect_true(identical(no_bout_summary$relations, summary$relations) &&
+              identical(seg_counts(no_bout_summary), seg_counts(summary)),
+            "a field table without boutNumber passes with the same relations")
+blank_bout <- valid
+blank_bout$inv_fieldData$boutNumber <- NA_integer_
+expect_true(identical(validate_own_dna(blank_bout)$relations, summary$relations),
+            "a field table whose boutNumber is all NA passes with the same relations")
 
 bad <- valid
 names(bad$inv_persample)[2] <- names(bad$inv_persample)[1]

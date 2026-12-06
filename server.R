@@ -849,7 +849,7 @@ server <- function(input, output, session) {
       paste0(unname(INV_SIGNALS_TEXT[[signal]]), " At this site that is ",
              inv_signal_stratum_words(stratum), ". ",
              if (identical(bouts, "NEON boutNumber")) "Each bout's season is NEON's bout number. "
-             else "Each bout's season is set from its date until the bundle carries NEON's bout number. ",
+             else "Each bout's season is set from its collection date. ",
              "The number is compared only within this site."))
     left <- inv_signal_left_out(f)
     showModal(modalDialog(

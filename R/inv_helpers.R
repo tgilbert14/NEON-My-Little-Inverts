@@ -1300,7 +1300,7 @@ inv_codebook <- function() {
       "Taxon CSV: expanded laboratory count summed over the stratum's count-eligible samples. It grows with the number of samples, so compare mean_sample_density_m2 instead.",
       "Animals the lab identified in one count-eligible sample (sum of NEON individualCount); written from the next data refresh on.",
       "Percent of the sample the lab sorted and identified (NEON subsamplePercent); written from the next data refresh on.",
-      "NEON's number for the bout within its year (inv_fieldData boutNumber); written from the next data refresh on. Until then the yearly climate card sets each bout's season from its date.",
+      "NEON's number for the bout within its year (inv_fieldData boutNumber), carried when NEON publishes it and NA when it does not; absent from bundles built before the climate driver card. Where it is missing, the yearly climate card sets each bout's season from its date.",
       "Event-strata CSV, when the bundle carries n_individuals_identified: mean animals identified per count-eligible sample.",
       "Event-strata CSV: samples in the stratum taken in the STREON reach, the downstream 500 m (sampleID starting STCU, STKG, STMA or STWA).",
       "Event-strata CSV: the dated notes from How this site was sampled that apply to the event (method changes in force, gaps, STREON-reach bouts).",

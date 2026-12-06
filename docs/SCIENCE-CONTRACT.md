@@ -218,15 +218,17 @@ CSV (`sampling_notes`, `streon_reach_samples`) and the notes CSV all read
   so it can include large or rare animals picked outside the subsample. It is
   not yet a fixed-count base: no 300-animal floor or rarefaction is built on it
   until that is checked against real tables.
-- **NEON's bout number, written from the next refresh.** The source contract now
-  requires `inv_fieldData` `boutNumber`, and the producer writes it on every
-  opportunity as published (a whole number from 1, else NA). This is an
+- **NEON's bout number, carried when published.** `inv_fieldData` `boutNumber`
+  is not a required source column: no one has confirmed that every release
+  publishes it, and a missing column never stops a fetch. When the field table
+  has it, the producer writes it on every opportunity as published (a whole
+  number from 1, else NA); when it does not, the column is NA. This is an
   additive change inside schema `2.1.0`: bundles built before it stay valid; the
   release verifier accepts the base opportunity columns, the base followed by
   the two laboratory-effort columns, or those followed by `boutNumber`, checks
-  its domain, and replays it from the raw field table. The committed
-  `RELEASE-2026` bundles do not carry it, so until the next full fetch the
-  yearly number below sets each bout's season from its date.
+  its domain, and replays it from the raw field table (NA where the raw table
+  has no such column). The committed `RELEASE-2026` bundles do not carry it, so
+  the yearly number below sets each bout's season from its date.
 
 ## The yearly number behind the climate driver card
 
@@ -252,13 +254,17 @@ What the yearly number is:
 - **Set against the site's usual for each bout season.** Each bout's value
   minus the site's mean for that bout season (the first, second or third bout
   of the year), averaged over the year's bouts, so a year that missed a bout is
-  not read as a change. Seasons are NEON's `boutNumber` once the bundle carries
-  it and every bout with a practical sample has one number that rises with the
-  date. Until then they come from the collection dates: K is the most common
-  number of bouts in a year (ties to the larger); a year with K bouts numbers
-  them by date; each season's centre is the median day of year over those
-  years; a year with fewer bouts keeps their order and takes the nearest
-  distinct seasons; a year with more gives each bout its nearest season.
+  not read as a change. At a site where the bundle gives every bout with a
+  practical sample one `boutNumber` and the numbers rise with the date, the
+  seasons are NEON's numbers. Otherwise, at the whole site (the column absent,
+  all NA, missing for one such bout, or out of date order), they come from the
+  collection dates: K is the most common number of bouts in a year (ties to
+  the larger); a year with K bouts numbers them by date; each season's centre
+  is the median day of year over those years; a year with fewer bouts keeps
+  their order and takes the nearest distinct seasons; a year with more gives
+  each bout its nearest season. The committed bundles take the date path at
+  all 34 sites, and on them NEON's path, given numbers that match the date
+  rule, builds the same feed.
 - **Thin years.** A year is thin with fewer than 2 bouts or 4 usable samples in
   the stratum, or when another sampler replaced this one in one of that year's
   bouts (a sampler used beside it in the same bout, such as snag beside core at
@@ -285,8 +291,9 @@ What it is not:
 
 Every row's note names its stratum, and the thin rule, units and signal
 sentences travel with the file. `scripts/test_annual_signals.R` tests the bout
-rule, the stratum and thin rules and the committed feed;
-`scripts/check_annual_signals.R` proves the committed feed equals a fresh build.
+rule, both bout-season paths, the stratum and thin rules, the committed feed
+and the card lines; `scripts/check_annual_signals.R` proves the committed feed
+equals a fresh build.
 
 ## Acceptance invariants
 

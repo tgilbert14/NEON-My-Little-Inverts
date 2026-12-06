@@ -501,4 +501,37 @@ expect_error(inv_verify_release_data(bad_root),
              "Site-index columns differ from the exact support schema",
              "independent verifier rejects raw-density cross-site ranking")
 
+# NEON's boutNumber is optional: a field table without it still produces a
+# verified release, every opportunity carries an NA integer, and the raw replay
+# agrees. The synthetic .DNA inventory hashes every field column, so this
+# source is checked against its own.
+no_bout_source <- source_fixture
+no_bout_source$inv_fieldData$boutNumber <- NULL
+fixture_dna <- INV_DNA_FAMILY_EXPECTATION
+INV_DNA_FAMILY_EXPECTATION <- inv_dna_family_inventory(no_bout_source)$audit
+no_bout_dir <- file.path(temp_root, "source-no-bout")
+dir.create(no_bout_dir)
+no_bout_artifact <- file.path(no_bout_dir, "DP1.20120.001_all.rds")
+no_bout_receipt <- file.path(no_bout_dir, "DP1.20120.001_source_receipt.json")
+inv_persist_source(
+  no_bout_source, no_bout_artifact, no_bout_receipt, FIXTURE_GIT_SHA,
+  fetched_at_utc = "2026-07-15T12:00:00Z"
+)
+out_no_bout <- file.path(temp_root, "release-no-bout")
+dir.create(out_no_bout)
+inv_produce_verified_release(no_bout_artifact, no_bout_receipt, out_no_bout)
+no_bout_raw <- inv_verify_release_against_source(
+  out_no_bout, no_bout_artifact, no_bout_receipt, production_exact = FALSE
+)
+syca_no_bout <- readRDS(file.path(out_no_bout, "data", "sites", "SYCA.rds"))
+expect_true(
+  identical(no_bout_raw$opportunities, 35L) &&
+    is.integer(syca_no_bout$opportunities$boutNumber) &&
+    all(is.na(syca_no_bout$opportunities$boutNumber)) &&
+    identical(syca_no_bout$opportunities[setdiff(names(syca_no_bout$opportunities), "boutNumber")],
+              syca$opportunities[setdiff(names(syca$opportunities), "boutNumber")]),
+  "a field table without boutNumber still gives a verified release, NA bout numbers and the same opportunities"
+)
+INV_DNA_FAMILY_EXPECTATION <- fixture_dna
+
 cat(sprintf("Inverts producer/verifier fixtures passed (%d checks).\n", checks))

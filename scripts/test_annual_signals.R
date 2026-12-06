@@ -72,26 +72,64 @@ check(grepl("does not rise with the date", attr(inv_bout_seasons(back), "bout_so
 odd <- fx_opp(neon_dates, c(rep(1:3, 3), 1L, 0L))
 check(grepl("not one boutNumber per bout", attr(inv_bout_seasons(odd), "bout_source")),
       "a bout number below 1 is not a number")
+blank <- fx_opp(neon_dates, rep(NA_integer_, length(neon_dates)))
+ev <- inv_bout_seasons(blank)
+check(identical(attr(ev, "bout_source"), "bout season from collection dates (the bundle's boutNumber is empty)") &&
+        identical(ev$bout, inv_bout_seasons(fx_opp(neon_dates))$bout),
+      "a boutNumber column that is all NA gives the same seasons as no column")
 
 # ---- the committed bundles ---------------------------------------------------------
+# The date rule on real bouts, read with any boutNumber column set aside so the
+# checks hold whichever way a future bundle is built.
 bundle <- function(site) readRDS(file.path("data", "sites", paste0(site, ".rds")))$opportunities
-on_dates <- function(o) !"boutNumber" %in% names(o)
-seasons_in <- function(site, year) {
-  o <- bundle(site); ev <- inv_bout_seasons(o)
-  if (!on_dates(o)) {
-    check(identical(attr(ev, "bout_source"), "NEON boutNumber"),
-          sprintf("%s carries boutNumber, and it meets the rule (%s); review R/annual_signals.R",
-                  site, attr(ev, "bout_source")))
-    return(NULL)
-  }
+date_seasons_in <- function(site, year) {
+  o <- bundle(site)
+  o$boutNumber <- NULL
+  ev <- inv_bout_seasons(o)
   ev$bout[ev$year == year]
 }
-s <- seasons_in("ARIK", 2014L)
-if (!is.null(s)) check(identical(s, c(2L, 3L)), "ARIK 2014 (July and September) is the summer and autumn bouts")
-s <- seasons_in("SYCA", 2019L)
-if (!is.null(s)) check(identical(s, c(1L, 2L, 2L, 3L)), "SYCA 2019's two April bouts share the spring season")
-s <- seasons_in("MAYF", 2014L)
-if (!is.null(s)) check(identical(s, 3L), "MAYF's first bout, November 2014, is the autumn season")
+check(identical(date_seasons_in("ARIK", 2014L), c(2L, 3L)), "ARIK 2014 (July and September) is the summer and autumn bouts")
+check(identical(date_seasons_in("SYCA", 2019L), c(1L, 2L, 2L, 3L)), "SYCA 2019's two April bouts share the spring season")
+check(identical(date_seasons_in("MAYF", 2014L), 3L), "MAYF's first bout, November 2014, is the autumn season")
+
+# Both paths give the same feed on the committed bundles. NEON's boutNumber is
+# optional, so the feed is built four ways: with no column (as committed), with
+# an all-NA column, with a column that numbers each bout as the date rule does
+# (NEON's path), and with that column missing one practical bout at SYCA (the
+# date path again, for that site only).
+contract <- readRDS("data/release_contract.rds")
+all_sites <- as.character(contract$site_ids)
+committed <- stats::setNames(lapply(all_sites, function(site) {
+  b <- readRDS(file.path("data", "sites", paste0(site, ".rds")))
+  b$opportunities$boutNumber <- NULL
+  b
+}), all_sites)
+build <- function(bundles) inv_annual_signals_feed(bundles, contract$source$dpid, contract$source$release)
+bout_sources <- function(bundles) vapply(bundles, function(b) attr(inv_bout_seasons(b$opportunities), "bout_source"), "")
+with_numbers <- function(b) {
+  ev <- inv_bout_seasons(b$opportunities)
+  design <- inv_design_rows(b$opportunities)
+  b$opportunities$boutNumber <- ifelse(design, ev$bout[match(as.character(b$opportunities$eventID), ev$eventID)],
+                                       NA_integer_)
+  b$opportunities$boutNumber <- as.integer(b$opportunities$boutNumber)
+  b
+}
+on_dates <- build(committed)
+all_na <- lapply(committed, function(b) { b$opportunities$boutNumber <- NA_integer_; b })
+numbered <- lapply(committed, with_numbers)
+check(all(bout_sources(committed) == "bout season from collection dates (the bundle has no boutNumber)") &&
+        all(bout_sources(all_na) == "bout season from collection dates (the bundle's boutNumber is empty)") &&
+        all(bout_sources(numbered) == "NEON boutNumber"),
+      "the three bundle sets take the date path, the date path and NEON's path at all 34 sites")
+check(identical(build(all_na), on_dates), "an all-NA boutNumber column gives the same feed as no column")
+check(identical(build(numbered), on_dates), "NEON's path, numbering bouts as the date rule does, gives the same feed")
+gap_syca <- numbered
+o <- gap_syca$SYCA$opportunities
+first <- which(inv_design_rows(o) & o$sampling_practical %in% TRUE)[1]
+gap_syca$SYCA$opportunities$boutNumber[as.character(o$eventID) == as.character(o$eventID[first])] <- NA_integer_
+check(identical(unname(bout_sources(gap_syca)[["SYCA"]]), "bout season from collection dates (not one boutNumber per bout)") &&
+        sum(bout_sources(gap_syca) == "NEON boutNumber") == 33L && identical(build(gap_syca), on_dates),
+      "one unnumbered bout sends SYCA alone to the date path, and the feed is unchanged")
 
 for (site in c("WALK", "KING", "CUPE")) {
   o <- bundle(site)
