@@ -52,6 +52,7 @@ fixture_source <- function() {
     benthicArea = c(0.09, NA_real_),
     sampleCondition = c("OK", NA_character_),
     samplingImpractical = c("OK", "location dry"),
+    boutNumber = c(1L, 3L),
     dataQF = c(NA_character_, "field review note"),
     publicationDate = c("2026-01-23T00:00:00Z", "2026-01-23T00:00:00Z"),
     release = c(INV_RELEASE, INV_RELEASE),
@@ -826,6 +827,12 @@ expect_error(inv_validate_source(bad),
 bad <- valid
 bad$inv_fieldData$collectDate <- NULL
 expect_error(inv_validate_source(bad), "missing required column.*collectDate")
+
+# The yearly numbers set each bout's season from NEON's boutNumber, so a fetch
+# whose field table lost it stops here instead of shipping bundles without it.
+bad <- valid
+bad$inv_fieldData$boutNumber <- NULL
+expect_error(inv_validate_source(bad), "missing required column.*boutNumber")
 
 bad <- valid
 names(bad$inv_persample)[2] <- names(bad$inv_persample)[1]

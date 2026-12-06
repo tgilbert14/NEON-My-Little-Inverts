@@ -324,8 +324,20 @@ inv_science_empty_opportunities <- function() {
     pct_ept_of_all_estimated_count = numeric(),
     pct_order_classified_estimated_count = numeric(),
     n_individuals_identified = integer(), subsample_percent = numeric(),
+    boutNumber = integer(),
     stringsAsFactors = FALSE
   )
+}
+
+# NEON's inv_fieldData boutNumber, the bout's number within its year: a whole
+# number from 1 upward, NA when it is missing or is not one (and on every row
+# when the source table has no such column).
+inv_science_bout_number <- function(value, n) {
+  if (is.null(value)) return(rep(NA_integer_, n))
+  number <- inv_science_num(value)
+  number[!(is.finite(number) & number >= 1 & number == round(number) &
+             number <= .Machine$integer.max)] <- NA_real_
+  as.integer(number)
 }
 
 # Animals the lab identified in each sample: the sum of individualCount over
@@ -1173,6 +1185,10 @@ build_inv_science_contract <- function(source) {
     per_sample, field$sample_key
   )
   field$subsample_percent[!field$count_eligible] <- NA_real_
+  # NEON's bout number within the year, on every opportunity as published. The
+  # app's yearly numbers set each bout's season from it (R/annual_signals.R);
+  # bundles written before this column existed remain valid.
+  field$boutNumber <- inv_science_bout_number(field$boutNumber, nrow(field))
 
   opportunities <- if (nrow(field)) {
     field[c(
@@ -1191,7 +1207,7 @@ build_inv_science_contract <- function(source) {
       "taxa_observed", "ept_taxa_observed", "hill_q1", "hill_q2",
       "pct_ept_of_all_estimated_count",
       "pct_order_classified_estimated_count",
-      "n_individuals_identified", "subsample_percent"
+      "n_individuals_identified", "subsample_percent", "boutNumber"
     )]
   } else {
     inv_science_empty_opportunities()

@@ -74,6 +74,10 @@ INV_RELEASE_OPPORTUNITY_COLUMNS <- c(
 INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS <- c(
   "n_individuals_identified", "subsample_percent"
 )
+# NEON's inv_fieldData boutNumber, written by the producer from the 2026-12
+# driver-card pass on. It follows the lab-effort pair; bundles built before the
+# change end at the base columns or at the pair.
+INV_RELEASE_OPPORTUNITY_BOUT_COLUMN <- "boutNumber"
 INV_RELEASE_EVENT_COLUMNS <- c(
   "stratum_key", "siteID", "eventID", "aquaticSiteType", "habitatType",
   "samplerType", "collectDate_min", "collectDate_max", "n_opportunities",
@@ -2442,11 +2446,40 @@ inv_release_reconcile_taxa <- function(opportunities, events, taxa, site) {
 inv_release_opportunity_schema_ok <- function(columns) {
   identical(columns, INV_RELEASE_OPPORTUNITY_COLUMNS) ||
     identical(columns, c(INV_RELEASE_OPPORTUNITY_COLUMNS,
-                         INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS))
+                         INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS)) ||
+    identical(columns, c(INV_RELEASE_OPPORTUNITY_COLUMNS,
+                         INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS,
+                         INV_RELEASE_OPPORTUNITY_BOUT_COLUMN))
 }
 
 inv_release_has_lab_effort <- function(opportunities) {
   all(INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS %in% names(opportunities))
+}
+
+inv_release_has_bout_number <- function(opportunities) {
+  INV_RELEASE_OPPORTUNITY_BOUT_COLUMN %in% names(opportunities)
+}
+
+# Domain check on NEON's bout number: an integer column, each value a whole
+# number from 1 upward or NA.
+inv_release_assert_bout_number <- function(opportunities, site) {
+  bout <- opportunities[[INV_RELEASE_OPPORTUNITY_BOUT_COLUMN]]
+  inv_release_assert(is.integer(bout),
+                     "%s boutNumber is not an integer column", site)
+  inv_release_assert(all(bout[!is.na(bout)] >= 1L),
+                     "%s boutNumber holds a value below 1", site)
+  invisible(TRUE)
+}
+
+# The same column recomputed from the raw field table, by opportunity.
+inv_release_raw_bout_number <- function(opportunities, field) {
+  raw <- if (INV_RELEASE_OPPORTUNITY_BOUT_COLUMN %in% names(field)) {
+    inv_release_num(field[[INV_RELEASE_OPPORTUNITY_BOUT_COLUMN]])
+  } else rep(NA_real_, nrow(field))
+  raw[!(is.finite(raw) & raw >= 1 & raw == round(raw) &
+          raw <= .Machine$integer.max)] <- NA_real_
+  ids <- inv_release_raw_opportunity_id(field)
+  as.integer(raw[match(as.character(opportunities$opportunity_id), ids)])
 }
 
 # Domain checks on the lab-effort columns: set only on count-eligible
@@ -2515,6 +2548,9 @@ inv_release_reconcile_bundle <- function(bundle, site) {
                      "%s opportunity columns differ from the exact schema", site)
   if (inv_release_has_lab_effort(opportunities)) {
     inv_release_assert_lab_effort(opportunities, site)
+  }
+  if (inv_release_has_bout_number(opportunities)) {
+    inv_release_assert_bout_number(opportunities, site)
   }
   events <- bundle$event_strata
   taxa <- bundle$taxon_strata
@@ -4293,6 +4329,15 @@ inv_verify_release_against_source <- function(root, artifact_path,
         "raw-to-bundle lab effort (animals identified, subsample percent) ",
         "differs from its independently recomputed values"
       )
+    )
+  }
+  # NEON's bout number, when the bundles carry it, read again from the raw
+  # field table by opportunity.
+  if (inv_release_has_bout_number(opportunities)) {
+    inv_release_assert(
+      identical(opportunities[[INV_RELEASE_OPPORTUNITY_BOUT_COLUMN]],
+                inv_release_raw_bout_number(opportunities, collection)),
+      "raw-to-bundle boutNumber differs from the raw field table"
     )
   }
   expected_raw_opportunities <- inv_release_sort_frame(

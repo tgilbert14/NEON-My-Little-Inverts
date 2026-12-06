@@ -387,7 +387,7 @@ INV_REQUIRED_COLUMNS <- list(
     INV_PRIMARY_KEYS$inv_fieldData,
     "uid", "siteID", "collectDate", "decimalLatitude", "decimalLongitude",
     "elevation", "aquaticSiteType", "benthicArea", "sampleCondition",
-    "samplingImpractical", INV_VF_QC_COLUMNS$inv_fieldData,
+    "samplingImpractical", "boutNumber", INV_VF_QC_COLUMNS$inv_fieldData,
     "publicationDate", "release"
   )),
   inv_persample = unique(c(

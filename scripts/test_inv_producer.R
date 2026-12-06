@@ -218,6 +218,14 @@ expect_true(identical(names(syca), c(
 )), "site bundle has the exact Pass-9 schema")
 expect_true(nrow(arik$opportunities) == 1L && nrow(arik$taxon_strata) == 0L,
             "taxonomy absence never removes an impractical field opportunity")
+expect_true(
+  identical(tail(names(syca$opportunities), 1L), "boutNumber") &&
+    identical(syca$opportunities$boutNumber[
+      match(c("SYCA.INV.S1", NA_character_), syca$opportunities$sampleID)
+    ], c(1L, 3L)) &&
+    identical(arik$opportunities$boutNumber, 3L),
+  "bundles carry NEON's boutNumber on every opportunity, impractical ones included"
+)
 expect_true(isTRUE(arik$qc$reconciliation$opportunity_complete),
             "bundle QC attests field-first opportunity reconciliation")
 expect_true(identical(syca$provenance$source$artifact_sha256,
