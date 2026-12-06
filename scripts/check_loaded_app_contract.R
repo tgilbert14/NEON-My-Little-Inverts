@@ -1069,4 +1069,81 @@ expect(length(client_reads) == 2L &&
 expect(length(watched) == 5L && length(asked) == 5L && setequal(asked, watched),
        sprintf("every chart that asks for its width is watched (asked: %s)", paste(asked, collapse = ", ")))
 
+# A tab chosen at "ready" stays chosen (2026-12-05). A load ends with
+# nav_select("tabs", landing), which reaches the browser with the rest of that
+# flush, while a custom message goes out at once: sent straight after it, the
+# loadDone hid the overlay before the switch landed, and a tab chosen then was
+# switched back. So in any block that switches tabs, a later loadDone or
+# countUp goes out from session$onFlushed(). Refused loads switch no tab and
+# send loadDone at once. The browser check is scripts/check_tab_after_load.mjs.
+on_session <- function(f, fn) {
+  is.call(f) && identical(f[[1]], as.name("$")) &&
+    identical(f[[2]], as.name("session")) && identical(f[[3]], as.name(fn))
+}
+ready_sends <- function(e, flushed = FALSE) {
+  if (!is.call(e)) return(NULL)
+  out <- NULL
+  if (on_session(e[[1]], "sendCustomMessage") && length(e) >= 2L &&
+      is.character(e[[2]]) && e[[2]] %in% c("loadDone", "countUp")) {
+    out <- data.frame(msg = e[[2]], flushed = flushed)
+  }
+  inner <- flushed || on_session(e[[1]], "onFlushed")
+  for (i in seq_along(e)[-1L]) {
+    if (!identical(e[[i]], quote(expr = ))) out <- rbind(out, ready_sends(e[[i]], inner))
+  }
+  out
+}
+tab_switch <- function(s) {
+  is.call(s) && identical(s[[1]], as.name("nav_select")) && length(s) >= 3L &&
+    identical(s[[2]], "tabs")
+}
+switch_blocks <- list()
+find_switch_blocks <- function(e) {
+  if (!is.call(e)) return(invisible())
+  if (identical(e[[1]], as.name("{"))) {
+    stmts <- as.list(e)[-1L]
+    k <- which(vapply(stmts, tab_switch, logical(1)))
+    if (length(k)) {
+      after <- do.call(rbind, lapply(stmts[seq_along(stmts) > min(k)], ready_sends))
+      switch_blocks[[length(switch_blocks) + 1L]] <<-
+        if (is.null(after)) data.frame(msg = character(), flushed = logical()) else after
+    }
+  }
+  for (i in seq_along(e)[-1L]) {
+    if (!identical(e[[i]], quote(expr = ))) find_switch_blocks(e[[i]])
+  }
+}
+server_exprs <- parse(path("server.R"), keep.source = FALSE)
+for (ex in server_exprs) find_switch_blocks(ex)
+all_sends <- do.call(rbind, lapply(server_exprs, ready_sends))
+expect(length(switch_blocks) >= 1L &&
+         all(vapply(switch_blocks, function(s) all(s$flushed), logical(1))) &&
+         any(vapply(switch_blocks, function(s) {
+           all(c("loadDone", "countUp") %in% s$msg[s$flushed])
+         }, logical(1))),
+       "after nav_select(\"tabs\", ...) a load sends its countUp and loadDone from session$onFlushed(), not at once")
+expect(!is.null(all_sends) && any(all_sends$msg == "countUp") &&
+         all(all_sends$flushed[all_sends$msg == "countUp"]),
+       "server.R sends countUp only from session$onFlushed()")
+js_lines <- strsplit(text[["www/app.js"]], "\n", fixed = TRUE)[[1]]
+js_code <- js_lines[!grepl("^\\s*(//|/?\\*)", js_lines)]
+done_calls <- grep("smtLoadDone(", js_code, fixed = TRUE, value = TRUE)
+count_body <- regmatches(text[["www/app.js"]],
+                         regexpr("function animateCount\\(el\\) \\{[\\s\\S]*?\\n\\}",
+                                 text[["www/app.js"]], perl = TRUE))
+expect(length(done_calls) == 2L &&
+         sum(grepl("^function smtLoadDone\\(", done_calls)) == 1L &&
+         sum(grepl('invAddH("loadDone", function (_msg) { smtLoadDone(); });',
+                   done_calls, fixed = TRUE)) == 1L &&
+         length(count_body) == 1L && !grepl("smtLoadDone", count_body, fixed = TRUE),
+       "www/app.js: only the loadDone handler calls smtLoadDone(); the hero count-up only counts")
+# After a ?site= load, "change site" showed the picker with zoom buttons only:
+# Leaflet keeps a render that arrived while the map was hidden until the
+# widget's own resize() runs. kickMaps calls it for the picker.
+kick_at <- regexpr('invAddH("kickMaps"', text[["www/app.js"]], fixed = TRUE)
+resize_at <- regexpr('HTMLWidgets.find("#nationalPicker");\n          if (w && w.resize && el.clientWidth > 0) w.resize(el.clientWidth, el.clientHeight);',
+                     text[["www/app.js"]], fixed = TRUE)
+expect(kick_at > 0L && resize_at > kick_at,
+       "kickMaps calls the picker widget's own resize() once the picker has a width")
+
 cat(sprintf("Loaded-app contract checks passed (%d checks).\n", checks))
