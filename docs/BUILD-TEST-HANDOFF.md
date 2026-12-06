@@ -1,5 +1,57 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-06: the overlay's 5 s lift is stored, and its note is reset at each start (America/Phoenix)
+
+- Branch `fix/overlay-timer` from `origin/main` at `bb6ced2`, for a draft pull
+  request to `main`. Nothing is merged. The open item from the focus entry
+  below.
+- Before: the 5 s lift inside the 90 s safety net was a bare
+  `setTimeout(smtLoadDone, 5000)`, not stored in `smtSafetyTimer`, so neither
+  `smtLoadDone()` nor the next `smtLoadStart()` could clear it: a load started
+  inside those 5 s had its overlay closed by the earlier load's lift. And
+  nothing put the note back, so after one 90 s note every later load in the
+  session opened with "Still working. A large site can take a moment."
+- Changes:
+  - `www/app.js`: `smtSafetyTimer = setTimeout(smtLoadDone, 5000)`, as in Small
+    Mammal (PR 115). `smtLoadStart()` keeps the note's own text ("Loading
+    samples and taxa.", from `ui.R`) in `data-base` on its first run and puts
+    it back at every start, before it sets the timer, as Plant Phenology does.
+  - `scripts/check_loaded_app_contract.R`: two new checks (182, was 180).
+    Every timer `smtLoadStart()` sets is stored in `smtSafetyTimer`, the one
+    timed lift is `smtSafetyTimer = setTimeout(smtLoadDone, 5000)`, and both
+    functions clear the timer first; and `smtLoadStart()` puts the note back
+    before it sets the timer. The first fails on `bb6ced2` ("(1 of 2)"); the
+    second fails on `bb6ced2` with only the lift stored (the new script run in
+    a `git archive` of `bb6ced2`, then in a copy with that one line changed).
+  - `scripts/check_tab_after_load.mjs`: the overlay's safety net on
+    Playwright's clock (the way Small Mammal's check does it), at 1440 and
+    390 px: up at 89 s with the page's note and at 91 s with the 90 s note,
+    down by 96 s; then a second start 92 s into a first one, right after a
+    `loadDone` and with none between, must open with the page's note and still
+    be up 10 s later. 8 checks per width.
+- Measured (`git archive` of `bb6ced2` and the branch, each run with
+  `INV_LIVE=0`, no NEON token, requests to neonscience.org refused):
+
+  | | `bb6ced2` | branch |
+  | --- | --- | --- |
+  | sites that keep the chosen tab (SYCA, HOPB, CRAM, ARIK, MAYF) | 5 of 5 | 5 of 5 |
+  | safety-net checks passed (1440 and 390 px) | 8 of 16 | 16 of 16 |
+  | a second start 92 s into a first (with or without a `loadDone` between) | up, note "Still working..." | up, note "Loading samples and taxa." |
+  | the same start 10 s later | down (the first load's lift closed it) | up, the page's note |
+  | cold `?site=SYCA`, console errors at 1440 and 390 px | 0 | 0 |
+
+- Release identity:
+  `sha256:2b4c91a2c5b400402f862cc6620fa6ca3ed1e6f2bc01d909188001c02ef588e7`
+  at `bb6ced2`, now
+  `sha256:25a5bc12d12e650361546216c93f5a52a116f4a9497de14963a24e63e0bf1a20`
+  (`www/app.js`). No bundle, release contract or package record changed.
+- `BOOT_PORT=7721 bash ci/local.sh` passed.
+- Not verified: WebKit and Firefox (Chromium only), a real phone, the deployed
+  app, and a real slow load (the check calls `smtLoadStart()` with no load
+  behind it).
+- Left: the `check` run on the pull request, the lead's review and merge, and
+  the `live` workflow after the merge.
+
 ## 2026-12-06: focus moves to the hero band after a load that opened a site (America/Phoenix)
 
 - Branch `fix/focus-after-load` from `origin/main` at `6a99032`, for a draft
