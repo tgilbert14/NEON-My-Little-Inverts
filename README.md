@@ -40,7 +40,11 @@ default, SRER, is a dry-land site with no aquatic sampling.
    lines and light bands mark dated changes in how NEON sampled and identified
    (October 2018, 2020, 2023), the line breaks where a bout was missed, and
    **How this site was sampled** under each chart opens the site's effort by
-   year with each note and its source.
+   year with each note and its source. The card at the top of the tab gives
+   the site's climate setting and the weather driver stated for its yearly
+   collection density or EPT share (a small switch picks which); **Why this
+   driver, and the years behind it** opens the reason, the years and the
+   weather source.
 
    ![Event strata for SYCA stream riffles sampled with a Surber sampler: denominator cards, mean density by event with standard-error bars, and the EPT share by event, each with the 2020 COVID band, the 2023 second-lab line and a break at every missed bout](assets/walkthrough-03-event-strata.jpg)
 
@@ -73,6 +77,19 @@ default, SRER, is a dry-land site with no aquatic sampling.
   three samples are grey; diamonds mark points where NEON flagged a sample.
 - **Taxon records.** Sample support and mean collection density per m² inside
   one exact stratum, with each name's identification rank and EPT membership.
+- **Climate driver card.** On Event strata, each site's climate setting from
+  Daymet weather at its own coordinates and the driver the suite's table states
+  for it before any test, set against the site's yearly collection density or
+  EPT share (shared layer version 2026-12-3). Of the 68 cards (34 sites, two
+  numbers each), 58 state no weather driver and say what they wait for (NEON
+  discharge, ice-off, water temperature, for example); 10 state one: WLOU's
+  collection density is suggestive, 7 show no clear link yet, and SYCA's EPT
+  share and TECR's collection density have 5 of the 6 years a test needs. No
+  correlation is shown under six years. At nine sites the card adds that the
+  weather is read at the sampling point: snow that falls higher in the
+  catchment is not counted (BLDE, COMO, MCRA, REDB, TECR, WLOU), or the stream
+  drains a far larger area (ARIK, BLUE, SYCA). The yearly numbers are also the
+  feed the Cross-Product Response Atlas reads.
 - **How each site was sampled.** Effort by year (bouts, samples planned, not
   taken, counted) and dated notes with sources: the October 2018 taxonomic
   standard, 2020 COVID-19 cancellations, the 2023 second lab, STREON-reach
@@ -111,6 +128,8 @@ notes. Every value keeps its exact grain:
 | Assigned to an order | Mean share of positive expanded counts whose order is recorded. | A classification-support diagnostic for the EPT and order summaries. |
 | Taxon support | Positive-count samples divided by count-eligible samples for one taxon in one exact stratum; eligible samples without the taxon are zero-filled. | Processed samples with no taxonomy are unknown and excluded, not verified absences. |
 | Taxon collection density (per m²) | Mean individuals per m² over the samples with a usable area in one exact stratum, a sample without the taxon counted as zero. | Collection density, not a population estimate. The summed expanded count is in the taxon CSV only, as `sum_expanded_count_over_n_count_eligible_samples`, because a sum grows with the number of samples. |
+| Yearly collection density (climate card) | In one water type, habitat and sampler per site, each bout's mean collection density (log10) minus the site's mean for that bout season, averaged over the year's bouts. | Within one site only; not population density. A year with under 2 bouts or 4 samples, or a sampler change, is thin and left out of tests. |
+| Yearly EPT share (climate card) | The same, for each bout's mean EPT share, in percentage points; wadeable streams only. | Descriptive, not a condition score; within one site only. |
 | Reported zero | A usable expanded laboratory count reported as zero. | Not a field-verified absence. |
 | Unavailable | Unavailable or inapplicable under the stated denominator. | Never silently converted to zero. |
 
@@ -211,6 +230,8 @@ scripts/fetch_inv_all.R            exact RELEASE-2026 fetch -> raw RDS + evidenc
 scripts/build_inv_data.R           verified source -> science contract -> 34 site bundles + indexes
 scripts/build_cross_site.R         network index from the hashed site bundles (no fetch)
 scripts/build_search_index.R       taxon search index from the hashed site bundles (no fetch)
+scripts/build_annual_signals.R     yearly feed for the climate card and the Atlas (no fetch)
+scripts/check_annual_signals.R     committed yearly feed equals a rebuild (content, within 1e-6)
 scripts/verify_refresh_candidate.R independent candidate, roster, schema and headline-oracle gate
 scripts/check_derived_drift.R      committed indexes equal a rebuild from the bundles (content, not bytes)
 scripts/write_release_identity.R   Pages and Connect release identity (write and verify modes)
@@ -254,9 +275,11 @@ until a person moves it; the weekly run goes red when a newer release appears.
 
 ```text
 global.R, ui.R, server.R   the Shiny app: data loading and theme, layout, every output
-R/                         contract helpers (inv_helpers.R), PDF report, site names and types
+R/                         contract helpers (inv_helpers.R), PDF report, site names and types,
+                           the shared climate layer (climate.R) and the yearly feed (annual_signals.R)
 www/                       stylesheets, app.js, pincards.js, poster art, vendored html-to-image
-data/                      34 site bundles, network and search indexes, release contract, source receipt
+data/                      34 site bundles, network and search indexes, release contract, source receipt,
+                           the yearly feed, and the climate layer's weather file, driver table and settings
 data-sample/demo.rds       small demo bundle
 release/                   production-identity.json (validator output)
 manifest.json              Connect Cloud manifest (validator output; terra 1.8-50, no neonUtilities)

@@ -542,6 +542,50 @@ expect_error(inv_release_assert_lab_effort(off_denominator, "TINY"),
              "not count-eligible",
              "lab effort is rejected on a sample off the count denominator")
 
+# 2026-12 driver card: NEON's boutNumber follows the lab-effort pair, is read
+# again from the raw field table, and is a whole number from 1 upward or NA.
+expect_true(
+  inv_release_opportunity_schema_ok(c(
+    INV_RELEASE_OPPORTUNITY_COLUMNS, INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS,
+    INV_RELEASE_OPPORTUNITY_BOUT_COLUMN
+  )) &&
+    !inv_release_opportunity_schema_ok(c(
+      INV_RELEASE_OPPORTUNITY_COLUMNS, INV_RELEASE_OPPORTUNITY_BOUT_COLUMN
+    )) &&
+    identical(names(tiny_science$opportunities), c(
+      INV_RELEASE_OPPORTUNITY_COLUMNS, INV_RELEASE_OPPORTUNITY_OPTIONAL_COLUMNS,
+      INV_RELEASE_OPPORTUNITY_BOUT_COLUMN
+    )),
+  "the bout number closes the schema, after the lab-effort pair, as the producer writes it"
+)
+bout_field <- tiny_field
+bout_field$boutNumber <- c(2L, 2L)
+bout_science <- build_inv_science_contract(list(
+  inv_fieldData = bout_field, inv_persample = tiny_per,
+  inv_taxonomyProcessed = tiny_taxonomy
+))
+expect_true(
+  identical(bout_science$opportunities$boutNumber,
+            inv_release_raw_bout_number(bout_science$opportunities, bout_field)) &&
+    identical(bout_science$opportunities$boutNumber, c(2L, 2L)) &&
+    identical(inv_release_raw_bout_number(tiny_science$opportunities, tiny_field),
+              tiny_science$opportunities$boutNumber),
+  "science and independent verifier agree on the bout number, with and without the raw column"
+)
+expect_true(isTRUE(inv_release_assert_bout_number(bout_science$opportunities, "TINY")),
+            "an in-domain bout number passes the bundle-only check")
+tampered_bout <- bout_science$opportunities
+tampered_bout$boutNumber <- c(0L, 2L)
+expect_error(inv_release_assert_bout_number(tampered_bout, "TINY"),
+             "below 1", "a bout number below 1 is rejected")
+tampered_bout$boutNumber <- c(1.5, 2)
+expect_error(inv_release_assert_bout_number(tampered_bout, "TINY"),
+             "not an integer column", "a fractional bout number column is rejected")
+expect_true(
+  !identical(c(1L, 2L), inv_release_raw_bout_number(bout_science$opportunities, bout_field)),
+  "a bundle bout number that differs from the raw field table would not match the replay"
+)
+
 copy_release <- function(label) {
   target <- file.path(temp_root, label)
   dir.create(target)

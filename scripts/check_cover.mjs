@@ -38,7 +38,7 @@ requireContract(existsSync(resolve(root, "scripts/check_loaded_app_contract.R"))
 requireContract(!existsSync(resolve(root, "R/check_loaded_app_contract.R")), "executable loaded-app checker must not be auto-sourced from R/");
 requireContract(
   JSON.stringify(readdirSync(resolve(root, "R")).filter((name) => name.endsWith(".R")).sort())
-    === JSON.stringify(["inv_helpers.R", "report_pdf.R", "sampling_notes.R", "site_metadata.R"]),
+    === JSON.stringify(["annual_signals.R", "climate.R", "inv_helpers.R", "report_pdf.R", "sampling_notes.R", "site_metadata.R"]),
   "deployed R/ helper family differs from the exact non-executable allowlist",
 );
 
@@ -415,6 +415,8 @@ const emDashSources = [
   ["R/inv_helpers.R", "r"],
   ["R/report_pdf.R", "r"],
   ["R/sampling_notes.R", "r"],
+  ["R/annual_signals.R", "r"],
+  ["R/climate.R", "r"],
   ["www/app.js", "js"],
   ["www/pincards.js", "js"],
 ];

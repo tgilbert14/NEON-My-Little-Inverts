@@ -228,6 +228,23 @@ ui <- bslib::page_fillable(
                 )),
                 span(class = "scope-chip scope-site", bs_icon("geo-alt-fill"),
                      " One site · one method family"))),
+        # This site's stated climate driver for one yearly number. The switch
+        # stays put while the server fills the lines and sets the rail colour,
+        # so a keyboard user keeps focus on it (server.R, climate driver card).
+        shinyjs::hidden(div(
+          id = "climateCard", class = "ec ec-climate rail-weak",
+          div(class = "ec-clim-top",
+              div(class = "ec-eyebrow", bs_icon("cloud-sun"),
+                  tags$span("this site's climate driver")),
+              div(class = "ec-clim-switch",
+                  radioButtons(
+                    "climResponse",
+                    tags$span(class = "visually-hidden", "Yearly number on this card"),
+                    choices = stats::setNames(
+                      names(INV_SIGNALS_CARD_WORDS),
+                      vapply(INV_SIGNALS_CARD_WORDS, `[[`, "", "label")),
+                    selected = "inv_density", inline = TRUE))),
+          uiOutput("climateDriver"))),
         div(
           class = "stratum-filter-grid",
           selectInput("stratumAquaticType", "Water type", choices = NULL),

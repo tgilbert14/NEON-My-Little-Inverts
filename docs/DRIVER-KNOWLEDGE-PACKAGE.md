@@ -1,4 +1,4 @@
-# Driver knowledge package — My Little Inverts Pass 9
+# Driver knowledge package: My Little Inverts Pass 9
 
 ## Register identity
 
@@ -6,7 +6,7 @@
 | --- | --- |
 | App | NEON My Little Inverts |
 | Repository | `tgilbert14/NEON-My-Little-Inverts` |
-| Product | `DP1.20120.001` — Macroinvertebrate collection |
+| Product | `DP1.20120.001`, Macroinvertebrate collection |
 | Default / Connect branch | `main` |
 | Pass | 9 |
 | Reviewed science head | `6043c400afb21425d7c319e8225b9693fae416da` |
@@ -219,6 +219,28 @@ caveat's words, and forbid the punctuation the copy voice bans.
 The bundle already retains NEON's verbatim field `dataQF` by `sampleID`. Joining
 it to the opportunity ledger at runtime marks flagged event strata on the chart
 and in the strata CSV with no schema bump and no rebuild from the raw source.
+
+### 10. A static file in `data/` has to join the release allowlist
+
+The refresh validator packages only an allowlisted data family, and `check`
+requires the committed `data/` and `data-sample/` files to equal that list. The
+climate layer's three static files and the yearly feed therefore joined both
+`release_paths` lists in `refresh-data.yml`, `scripts/verify_refresh_candidate.R`
+and the inventory in `ci/test.sh`. The producer removes files only by name, so
+the static files survive a refresh, and the validator rebuilds and tests the
+feed.
+
+### 11. A field no one has seen must not move the yearly number
+
+The yearly number needs each bout's season, and the bundles never kept NEON's
+`boutNumber`. Every season comes from a stated date rule with fixtures. No one
+has confirmed that every release publishes the field or how NEON fills it, so
+it is optional and never sets a season: the producer carries it when the field
+table has it, a missing column never stops a fetch, and the feed does not
+change on the day it first arrives. Where it is present, the feed builder
+prints per site how many bouts it numbers differently from the date rule, for
+the person who reviews the refresh. A test shows that no column, an all-NA
+column and numbers that differ from the date rule build the same feed.
 
 ## Driver updates on closure
 

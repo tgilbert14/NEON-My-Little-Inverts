@@ -893,10 +893,11 @@ expect_error(build_inv_science_contract(misaligned_code),
 # share of the sample sorted, on count-eligible samples only.
 lab_index <- match(c("SYCA.S1", "SYCA.S2", "SYCA.S3", "SYCA.S5", "SYCA.S7"),
                    opp$sampleID)
-expect_true(identical(tail(names(opp), 2L),
-                      c("n_individuals_identified", "subsample_percent")) &&
+expect_true(identical(tail(names(opp), 3L),
+                      c("n_individuals_identified", "subsample_percent",
+                        "boutNumber")) &&
               identical(names(opp), names(inv_science_empty_opportunities())),
-            "lab-effort columns close the opportunity schema")
+            "lab-effort columns, then NEON's bout number, close the opportunity schema")
 expect_true(is.integer(opp$n_individuals_identified),
             "animals identified is a whole count")
 expect_equal(opp$n_individuals_identified[lab_index], c(20, 20, 5, NA, 0),
@@ -927,6 +928,34 @@ expect_true(
       fractional_opp$sampleID %in% "SYCA.S2"
     ], 20L),
   "a sample with a fractional individualCount has no animals-identified total"
+)
+
+# 2026-12 driver card: NEON's boutNumber rides on every opportunity as
+# published (the yearly numbers never set a season from it). A source without
+# the column gives NA; a value that is not a whole number from 1 up is NA.
+expect_true(is.integer(opp$boutNumber) && all(is.na(opp$boutNumber)),
+            "a field table without boutNumber gives an NA integer column")
+with_bout <- fixture_science_source()
+with_bout$inv_fieldData$boutNumber <- c(1L, 1L, 1L, 1L, 1L, 1L, 2L)
+with_bout_opp <- build_inv_science_contract(with_bout)$opportunities
+expect_equal(
+  with_bout_opp$boutNumber[match(c("SYCA.S1", "SYCA.S3", "SYCA.S7"),
+                                 with_bout_opp$sampleID)],
+  c(1, 1, 2),
+  "boutNumber is carried onto practical opportunities"
+)
+expect_true(identical(with_bout_opp$boutNumber[is.na(with_bout_opp$sampleID)], 1L),
+            "an impractical opportunity keeps its published boutNumber")
+odd_bout <- fixture_science_source()
+odd_bout$inv_fieldData$boutNumber <- c("1", "0", "2.5", NA, "-1", "1", "x")
+odd_bout_opp <- build_inv_science_contract(odd_bout)$opportunities
+expect_true(
+  is.integer(odd_bout_opp$boutNumber) &&
+    identical(odd_bout_opp$boutNumber[match(c("SYCA.S1", "SYCA.S2", "SYCA.S3",
+                                              "SYCA.S5", "SYCA.S7"),
+                                            odd_bout_opp$sampleID)],
+              c(1L, NA, NA, NA, NA)),
+  "a boutNumber that is not a whole number from 1 upward becomes NA"
 )
 
 cat(sprintf("Inverts science-contract fixtures passed (%d checks).\n", checks))

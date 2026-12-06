@@ -1264,7 +1264,7 @@ inv_opportunity_export <- function(opportunities) {
       "pct_ept_of_all_estimated_count",
       "pct_order_classified_estimated_count",
       # Written by the producer from the next refresh on; absent before.
-      "n_individuals_identified", "subsample_percent"),
+      "n_individuals_identified", "subsample_percent", "boutNumber"),
     names(opportunities)
   )
   opportunities[, keep, drop = FALSE]
@@ -1280,7 +1280,7 @@ inv_codebook <- function() {
       "mean_sample_pct_order_classified_estimated_count", "support_pct",
       "total_estimated_count",
       "sum_expanded_count_over_n_count_eligible_samples",
-      "n_individuals_identified", "subsample_percent",
+      "n_individuals_identified", "subsample_percent", "boutNumber",
       "mean_sample_individuals_identified", "streon_reach_samples",
       "sampling_notes", "taxonRank", "NA"
     ),
@@ -1300,6 +1300,7 @@ inv_codebook <- function() {
       "Taxon CSV: expanded laboratory count summed over the stratum's count-eligible samples. It grows with the number of samples, so compare mean_sample_density_m2 instead.",
       "Animals the lab identified in one count-eligible sample (sum of NEON individualCount); written from the next data refresh on.",
       "Percent of the sample the lab sorted and identified (NEON subsamplePercent); written from the next data refresh on.",
+      "NEON's number for the bout within its year (inv_fieldData boutNumber), carried when NEON publishes it and NA when it does not; absent from bundles built before the climate driver card. The yearly climate card sets every bout's season from its collection date, never from this number.",
       "Event-strata CSV, when the bundle carries n_individuals_identified: mean animals identified per count-eligible sample.",
       "Event-strata CSV: samples in the stratum taken in the STREON reach, the downstream 500 m (sampleID starting STCU, STKG, STMA or STWA).",
       "Event-strata CSV: the dated notes from How this site was sampled that apply to the event (method changes in force, gaps, STREON-reach bouts).",

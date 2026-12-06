@@ -813,3 +813,78 @@ button.qc-flag-click {
 .hero-stat .hs-lrow .info-dot { color: #8fb6bc !important; font-size: 13px; line-height: 1.25; cursor: pointer; }
 .hero-stat .hs-lrow .info-dot:hover,
 .hero-stat .hs-lrow .info-dot:focus-visible { color: #6fe0ea !important; }
+
+/* ---- 2026-12 climate driver card (Event strata tab; R/climate.R) ----
+   Adapted from the Small Mammal card (.ec in its www/styles.css). The rail
+   colour is the evidence tier: green supported, amber suggestive, muted for
+   everything else. The switch keeps the native radio inputs, so arrow keys
+   and screen readers work as usual. */
+@keyframes ecReveal { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.ec {
+  position: relative;
+  margin: 0 0 16px;
+  padding: 12px 16px 11px 18px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ec-rail, var(--muted));
+  border-radius: 9px;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--paper) 100%);
+  box-shadow: 0 1px 2px rgba(14, 60, 70, .05);
+  animation: ecReveal .3s ease;
+}
+.ec.rail-strong { --ec-rail: #3f9e6e; }
+.ec.rail-mod    { --ec-rail: #e0b43a; }
+.ec.rail-weak   { --ec-rail: var(--muted); }
+.ec-clim-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ec-eyebrow {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
+  color: var(--muted);
+}
+.ec-eyebrow .bi { font-size: 12px; color: var(--ec-rail); }
+.ec-clim-switch .shiny-input-container { margin: 0; width: auto; }
+.ec-clim-switch .control-label { margin: 0; }
+.ec-clim-switch .shiny-input-container .shiny-options-group {
+  display: inline-flex; gap: 0; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper);
+}
+.ec-clim-switch .shiny-options-group .radio-inline { position: relative; display: inline-block; margin: 0; padding: 0; cursor: pointer; }
+.ec-clim-switch .shiny-options-group .radio-inline input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.ec-clim-switch .radio-inline span {
+  display: inline-block; padding: 3px 12px; border-radius: 999px; line-height: 1.4;
+  font-size: 12.5px; font-weight: 700; color: var(--muted); transition: background .15s ease, color .15s ease;
+}
+.ec-clim-switch .radio-inline input:checked + span { background: var(--teal2); color: #fff; }
+.ec-clim-switch .radio-inline input:focus-visible + span { outline: 2px solid var(--aqua); outline-offset: 1px; }
+.ec-clim-line { font-size: 14.5px; line-height: 1.45; color: var(--ink); margin-top: 6px; }
+.ec-clim-setting { font-weight: 800; }
+.ec-clim-caveat { color: var(--muted); font-size: 13.5px; }
+.ec-clim-more { margin-top: 9px; font-size: 13px; }
+.ec-clim-more a { color: var(--teal2); font-weight: 700; text-decoration: underline; }
+.clim-note, .clim-context { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 8px 0; }
+.clim-note b { color: var(--ink); }
+.clim-table-wrap { overflow-x: auto; }
+.clim-table { font-size: 12.5px; width: 100%; }
+.clim-table th, .clim-table td { padding: 4px 6px; }
+/* On a phone the six columns of the driver table ran up to 29 px past the
+   modal at 390 px and 59 px at 360 px ("Corrected p" was cut off); smaller
+   type and padding keep them inside at both widths. */
+@media (max-width: 576px) {
+  .clim-table { font-size: 11.5px; }
+  .clim-table th, .clim-table td { padding: 3px 3px; }
+}
+.clim-note.clim-left-head { margin-bottom: 2px; }
+ul.clim-left { padding-left: 18px; margin-top: 0; }
+ul.clim-left li { margin-bottom: 3px; }
+.si-code { color: var(--muted); font-weight: 700; }
+.modal-header .si-code { color: inherit; opacity: .8; }
+[data-bs-theme="dark"] .ec {
+  background: linear-gradient(180deg, #133036 0%, var(--paper) 100%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+}
+[data-bs-theme="dark"] .ec.rail-strong { --ec-rail: #6ad08c; }
+[data-bs-theme="dark"] .ec.rail-mod    { --ec-rail: #f0a849; }
+[data-bs-theme="dark"] .ec-clim-switch .radio-inline input:checked + span { background: #2fc0cd; color: #07151a; }
+[data-bs-theme="dark"] .ec-clim-more a { color: #6fe0ea; }
+@media (prefers-reduced-motion: reduce) {
+  .ec { animation: none; }
+  .ec-clim-switch .radio-inline span { transition: none; }
+}

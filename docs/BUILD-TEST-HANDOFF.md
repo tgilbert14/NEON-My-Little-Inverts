@@ -1,5 +1,90 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-05: shared layer 2026-12-3, optional bout number, steadied chart widths (America/Phoenix)
+
+- Same branch `drivers/2026-12-2` and draft pull request #19 to `main`, on top
+  of the 2026-12-2 entry below (head `7ee5a70`). Nothing is merged.
+- The five layer files are re-copied byte for byte from the 2026-12-3 release:
+  `R/climate.R` (md5 `bb8fc3a7`), `data/driver_priors.csv` (`1d82047d`),
+  `data/climate_aquatic.rds` (`6b836831`), `data/aquatic_settings.csv`
+  (`4b65e621`) and `scripts/test_climate.R` (`bd4ad47a`, 80 checks, 4
+  skipped in an app copy). The version comments in `global.R` and
+  `ci/test.sh` follow.
+- `boutNumber` is no longer a required source column, and it never sets a
+  season (lead decisions: no one has confirmed every release publishes it or
+  seen how NEON fills it, so the feed must not change the day it arrives). A
+  field table without it passes the source contract and the producer writes
+  NA. Every bout season comes from the date rule. Where a bundle carries the
+  column, `scripts/build_annual_signals.R` prints per site how many bouts it
+  numbers differently from the date rule, and never fails on it. New fixtures
+  run the source contract and the producer without the column;
+  `scripts/test_annual_signals.R` counts 2 of 12 on a fixture with two such
+  bouts, and builds the same feed from the committed bundles with no column,
+  an all-NA column, and each year's bouts numbered 1, 2, 3 by date (39 of 902
+  bouts at 25 sites differ from the date rule). The committed bundles carry no
+  `boutNumber` (0 of 34).
+- Five charts read `session$clientData` widths directly. They now use the
+  steadied `chart_width()` from Small Mammal pull request 111 (24 px). Headless
+  Chromium at 1440 px with a 15 px page scrollbar: six 17 px width changes
+  redrew each chart 6 times before and 0 times after; first load and each
+  tab's first show drew each chart once in both; 420 px still redraws once.
+  `scripts/check_loaded_app_contract.R` (172 checks) fails on a raw width read.
+- Card pins follow 2026-12-3: every no-driver card says what it waits for, the
+  pixel caveat prints on both cards at the nine sites in
+  `CLIMATE_AQUATIC_PIXEL_CAVEAT_SITES`, and REDB's EPT share states no driver.
+  Cards: 58 no driver, 7 no clear link yet, 1 suggestive (WLOU collection
+  density), 2 at 5 of 6 years (SYCA EPT share, TECR collection density).
+- The card modal now prints p and r as the card does (three places under 0.1,
+  a minus sign), and its driver table fits a 390 px and a 360 px screen.
+- Em dashes removed from the titles of `docs/SCIENCE-CONTRACT.md`,
+  `docs/EXPERT-REVIEW.md`, `docs/DRIVER-KNOWLEDGE-PACKAGE.md` and
+  `docs/data-bundling-pattern.md` and from one table cell.
+- Release identity: `sha256:073767e2e8bdbdee831a12e502a6482c0e1ea4fed57b74d1ee3e97180ca806f4`
+  at `7ee5a70`, now
+  `sha256:b0c30618480ef664bce6edd3e1b22c75010cb1cd32ce2554c1e7e6deb17d8374`. No
+  bundle, release contract or package record changed; the feed is unchanged.
+- `BOOT_PORT=7453 bash ci/local.sh` passed (macOS arm64, R 4.5.2). Browser walk
+  at 1440 and 390 px for WLOU, SYCA, COMO, CRAM, REDB and CUPE: no console
+  error.
+- Left: the `check` run on the pull request, the owner's review and merge, and
+  the `live` workflow after the merge.
+
+## 2026-12-05: climate driver card, shared layer 2026-12-2 (America/Phoenix)
+
+- Branch `drivers/2026-12-2` from `origin/main` at `9ba6bae`, for a draft pull
+  request to `main`. Nothing is merged.
+- Copied byte for byte from the frozen layer: `R/climate.R`,
+  `data/driver_priors.csv`, `data/climate_aquatic.rds`,
+  `data/aquatic_settings.csv`, and its test as `scripts/test_climate.R`. A new
+  layer version is a re-copy of these five files, then
+  `node ci/manifest.mjs fix`.
+- New: `R/annual_signals.R`, `scripts/build_annual_signals.R`,
+  `scripts/check_annual_signals.R`, `scripts/test_annual_signals.R` and the
+  feed `data/annual_signals.rds` (`neon-annual-signals-v1`, 524 rows, 34
+  sites), built from the committed bundles with no fetch.
+- The source contract now requires `boutNumber` and the producer writes it;
+  the committed bundles are unchanged, so bout seasons come from the
+  collection dates until the next full fetch.
+- The card sits at the top of Event strata (`ui.R`, `server.R`,
+  `www/inverts.css`); `global.R` loads the layer and the feed and drops the
+  feed with a warning if it fails its contract.
+- Allowlists: `ci/app.conf`, `scripts/write_manifest.R`,
+  `scripts/write_release_identity.R`, `scripts/regen_release_identity.R`,
+  `scripts/check_cover.mjs`, `scripts/verify_refresh_candidate.R`, both
+  `release_paths` lists in `refresh-data.yml`, and the `ci/test.sh` inventory
+  (44 files). The refresh producer removes files only by name, so the static
+  layer files survive a refresh; the validator rebuilds the feed and runs the
+  climate and feed tests.
+- `node ci/manifest.mjs fix` moved the release identity from
+  `sha256:148d9e70c37146b4f4d3df4e583bbc90d8f2ac651016bde51d63cd898a03f071` to
+  `sha256:073767e2e8bdbdee831a12e502a6482c0e1ea4fed57b74d1ee3e97180ca806f4`.
+  No bundle, release contract or package record changed.
+- `BOOT_PORT=7453 bash ci/local.sh` passed (macOS arm64, R 4.5.2). A browser
+  walk at 1440 and 390 px for SYCA, COMO, CRAM, FLNT and POSE found no console
+  error and no zero-width widget.
+- Left: the `check` run on the pull request, the owner's review and merge, and
+  the `live` workflow after the merge.
+
 ## 2026-12-04: `refresh-data.yml` no longer runs on pull requests [Claude] (America/Phoenix)
 
 - Branch `ci/refresh-no-pr` from `origin/main` at `b3a06fd`. The shared

@@ -1,4 +1,4 @@
-# My Little Inverts — immutable bundle pattern
+# My Little Inverts: immutable bundle pattern
 
 This app treats committed `.rds` files as a read-only, content-addressed release.
 The older “skip existing files, fall back to a live API, then push refreshed data”

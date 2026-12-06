@@ -81,9 +81,14 @@ assert(is.list(manifest$files) && length(manifest$files) > 0L &&
        "manifest.json has no named file inventory")
 
 manifest_paths <- names(manifest$files)
+# The yearly feed is derived from the bundles; the climate layer's weather
+# file, driver table and aquatic settings are static copies that every refresh
+# keeps and publishes unchanged.
 release_paths <- c(
   "data/release_contract.rds", "data/source_receipt.json",
   "data/site_index.rds", "data/cross_site.rds", "data/search_index.rds",
+  "data/annual_signals.rds", "data/climate_aquatic.rds",
+  "data/driver_priors.csv", "data/aquatic_settings.csv",
   paste0("data/sites/", expected_sites, ".rds"), "data-sample/demo.rds"
 )
 missing_release <- setdiff(release_paths, manifest_paths)
