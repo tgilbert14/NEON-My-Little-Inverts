@@ -17,8 +17,12 @@
   date; otherwise its seasons come from the dates. New fixtures run the source
   contract and the producer without the column, and
   `scripts/test_annual_signals.R` builds the feed from the committed bundles
-  four ways (no column, all NA, numbers equal to the date rule, those numbers
-  with one SYCA bout missing): all four are identical.
+  five ways (no column, all NA, numbers equal to the date rule, those numbers
+  with one SYCA bout missing, those numbers left off the 72 bouts at 25 sites
+  in which no planned sample was taken): all five are identical, and the last
+  keeps NEON's path at all 34 sites. The committed bundles carry no
+  `boutNumber` (0 of 34), so NEON's path has run only on these numbers, which
+  copy the date rule; how NEON numbers its bouts is not yet seen.
 - Five charts read `session$clientData` widths directly. They now use the
   steadied `chart_width()` from Small Mammal pull request 111 (24 px). Headless
   Chromium at 1440 px with a 15 px page scrollbar: six 17 px width changes
