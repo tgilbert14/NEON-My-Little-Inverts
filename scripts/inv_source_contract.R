@@ -384,8 +384,8 @@ INV_PRIMARY_KEYS <- list(
 # consumes and the provenance columns neonUtilities appends while stacking.
 # inv_fieldData boutNumber is read when the field table has it and is not
 # required: no one has confirmed every release publishes it, so a table
-# without it passes, the producer writes NA, and the yearly numbers set each
-# bout's season from its date (R/annual_signals.R).
+# without it passes and the producer writes NA. The yearly numbers set every
+# bout's season from its date, never from this number (R/annual_signals.R).
 INV_REQUIRED_COLUMNS <- list(
   inv_fieldData = unique(c(
     INV_PRIMARY_KEYS$inv_fieldData,

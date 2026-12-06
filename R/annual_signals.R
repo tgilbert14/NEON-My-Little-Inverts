@@ -78,12 +78,14 @@ INV_IMPRACTICAL_WORDS <- data.frame(
   stringsAsFactors = FALSE)
 
 # ---- bout seasons ------------------------------------------------------------
-# NEON can number the bouts of each year in inv_fieldData boutNumber. It is not
-# a required source column: the producer carries it when the field table has
-# it and writes NA when it does not, and the committed RELEASE-2026 bundles do
-# not carry it. A site whose bundle lacks it, leaves any bout with a practical
-# sample unnumbered, or numbers bouts against the date takes every season from
-# its dates instead:
+# Every bout's season comes from its collection date, at every site, by the
+# rule below. NEON can number the bouts of each year in inv_fieldData
+# boutNumber; the producer carries it when the field table has it and writes NA
+# when it does not (the committed RELEASE-2026 bundles do not carry it). It
+# never sets a season: no one has yet seen how NEON fills it, so the yearly
+# numbers must not change on the day it first arrives. Where it is present,
+# scripts/build_annual_signals.R prints per site how many bouts it numbers
+# differently from the date rule (inv_bout_number_disagreement()).
 #   1. A bout is one design event (inv_site_events()), including a bout in which
 #      every planned sample was impractical.
 #   2. K is the most common number of bouts in a calendar year at the site
@@ -129,52 +131,34 @@ inv_date_bout_seasons <- function(date) {
   out
 }
 
-# NEON's own boutNumber for each design event, when the bundle carries it: one
-# whole number from 1 upward per event that took any practical sample, and the
-# numbers rise with the date inside each year. Returns list(numbers, reason):
-# numbers is the named integer vector, or NULL when any of that fails, so the
-# dates decide instead and reason says why.
-inv_neon_bout_numbers <- function(opportunities, events) {
-  refuse <- function(reason) list(numbers = NULL, reason = reason)
-  if (!"boutNumber" %in% names(opportunities)) return(refuse("the bundle has no boutNumber"))
-  if (!nrow(events)) return(refuse("no bouts"))
-  design <- inv_design_rows(opportunities)
-  event <- as.character(opportunities$eventID)
-  bout <- suppressWarnings(as.numeric(opportunities$boutNumber))
-  if (!any(design & is.finite(bout))) return(refuse("the bundle's boutNumber is empty"))
-  valid <- design & !is.na(event) & is.finite(bout) & bout >= 1 & bout == round(bout)
-  one <- tapply(bout[valid], event[valid], function(v) {
-    if (length(unique(v)) == 1L) v[[1L]] else NA_real_
-  })
-  out <- stats::setNames(as.integer(one[events$eventID]), events$eventID)
-  practical <- unique(event[design & opportunities$sampling_practical %in% TRUE])
-  need <- events$eventID %in% practical
-  if (anyNA(out[need])) return(refuse("not one boutNumber per bout"))
-  year <- as.integer(format(events$date, "%Y"))
-  rises <- vapply(split(seq_len(nrow(events)), year), function(i) {
-    i <- i[!is.na(out[i])]
-    i <- i[order(events$date[i])]
-    length(i) < 2L || all(diff(out[i]) >= 0L)
-  }, logical(1))
-  if (!all(rises)) return(refuse("boutNumber does not rise with the date"))
-  list(numbers = out, reason = NULL)
-}
-
 # One row per design event at the site: eventID, date, year, day of year and
-# bout season. Attribute "bout_source" says where the season came from.
+# bout season, always from the date rule. Attribute "bout_source" says so.
 inv_bout_seasons <- function(opportunities) {
   ev <- inv_site_events(opportunities)
   ev$year <- as.integer(format(ev$date, "%Y"))
   ev$doy <- as.integer(format(ev$date, "%j"))
-  neon <- inv_neon_bout_numbers(opportunities, ev)
-  if (!is.null(neon$numbers)) {
-    ev$bout <- unname(neon$numbers[ev$eventID])
-    attr(ev, "bout_source") <- "NEON boutNumber"
-  } else {
-    ev$bout <- inv_date_bout_seasons(ev$date)
-    attr(ev, "bout_source") <- sprintf("bout season from collection dates (%s)", neon$reason)
-  }
+  ev$bout <- inv_date_bout_seasons(ev$date)
+  attr(ev, "bout_source") <- "date rule"
   ev
+}
+
+# For the refresh log only: how many of a site's bouts NEON's boutNumber
+# numbers differently from the date rule's season. A bout whose rows carry two
+# different numbers counts as different. Returns list(bouts, numbered,
+# differ), or NULL when the bundle has no boutNumber or only NA. It never
+# changes a season.
+inv_bout_number_disagreement <- function(opportunities) {
+  if (!"boutNumber" %in% names(opportunities)) return(NULL)
+  event <- as.character(opportunities$eventID)
+  bout <- suppressWarnings(as.numeric(opportunities$boutNumber))
+  keep <- inv_design_rows(opportunities) & !is.na(event) & is.finite(bout)
+  if (!any(keep)) return(NULL)
+  neon <- tapply(bout[keep], event[keep], function(v) if (length(unique(v)) == 1L) v[[1L]] else NA_real_)
+  ev <- inv_bout_seasons(opportunities)
+  numbered <- ev$eventID %in% names(neon)
+  theirs <- unname(neon[ev$eventID[numbered]])
+  list(bouts = nrow(ev), numbered = sum(numbered),
+       differ = sum(is.na(theirs) | theirs != ev$bout[numbered]))
 }
 
 # ---- the stratum -------------------------------------------------------------

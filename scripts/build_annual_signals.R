@@ -43,14 +43,26 @@ if (length(bad))
        paste(bad, collapse = "; "), call. = FALSE)
 saveRDS(feed, OUT, version = 3, compress = "xz")
 
-# Where each site's bout seasons came from: NEON's boutNumber once the bundles
-# carry it, the collection dates until then.
+# Every bout season comes from the collection dates. NEON's boutNumber never
+# sets one; where a bundle carries it, say per site how many bouts it numbers
+# differently from the date rule, so the person who reviews the refresh sees it
+# before merging. This never fails the build.
 source_of <- vapply(sites, function(site) {
   attr(inv_bout_seasons(bundles[[site]]$opportunities), "bout_source")
 }, character(1))
 for (s in sort(unique(source_of))) {
   cat(sprintf("Bout seasons, %s: %s\n", s, paste(sites[source_of == s], collapse = " ")))
 }
+compared <- 0L
+for (site in sites) {
+  dis <- inv_bout_number_disagreement(bundles[[site]]$opportunities)
+  if (is.null(dis)) next
+  compared <- compared + 1L
+  cat(sprintf(paste0("NEON boutNumber at %s: %d of %d numbered bouts differ from the date rule ",
+                     "(%d bouts in all); seasons still come from the dates.\n"),
+              site, dis$differ, dis$numbered, dis$bouts))
+}
+if (!compared) cat("NEON boutNumber: no bundle carries a number, so there is nothing to compare.\n")
 usable <- !feed$thin & is.finite(feed$value)
 cat(sprintf(paste0("Wrote %s: %d rows, %d sites, years %d to %d; %d usable site-years ",
                    "(%d collection density, %d EPT share), %d thin, %d with no value; ",

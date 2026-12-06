@@ -869,12 +869,10 @@ server <- function(input, output, session) {
           tags$td(if (links$n[i] >= 6) fmt_p(links$p_adj[i]) else "")))))
     }
     stratum <- if (!is.null(f) && nrow(f)) inv_signal_note_parts(f$note[1])$stratum else NULL
-    bouts <- attr(inv_bout_seasons(rv$opportunities), "bout_source")
     what <- if (!is.null(stratum)) tags$p(class = "clim-note", tags$b("The yearly number. "),
       paste0(unname(INV_SIGNALS_TEXT[[signal]]), " At this site that is ",
              inv_signal_stratum_words(stratum), ". ",
-             if (identical(bouts, "NEON boutNumber")) "Each bout's season is NEON's bout number. "
-             else "Each bout's season is set from its collection date. ",
+             "Each bout's season is set from its collection date. ",
              "The number is compared only within this site."))
     left <- inv_signal_left_out(f)
     showModal(modalDialog(

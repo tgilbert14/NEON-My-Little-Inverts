@@ -1185,9 +1185,10 @@ build_inv_science_contract <- function(source) {
     per_sample, field$sample_key
   )
   field$subsample_percent[!field$count_eligible] <- NA_real_
-  # NEON's bout number within the year, on every opportunity as published. The
-  # app's yearly numbers set each bout's season from it (R/annual_signals.R);
-  # bundles written before this column existed remain valid.
+  # NEON's bout number within the year, on every opportunity as published. It
+  # is carried for reference: the app's yearly numbers set each bout's season
+  # from its date, never from it (R/annual_signals.R). Bundles written before
+  # this column existed remain valid.
   field$boutNumber <- inv_science_bout_number(field$boutNumber, nrow(field))
 
   opportunities <- if (nrow(field)) {

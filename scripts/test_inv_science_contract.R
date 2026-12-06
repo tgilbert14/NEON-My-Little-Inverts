@@ -931,8 +931,8 @@ expect_true(
 )
 
 # 2026-12 driver card: NEON's boutNumber rides on every opportunity as
-# published, so the yearly numbers can set each bout's season from it. A source
-# without the column gives NA; a value that is not a whole number from 1 up is NA.
+# published (the yearly numbers never set a season from it). A source without
+# the column gives NA; a value that is not a whole number from 1 up is NA.
 expect_true(is.integer(opp$boutNumber) && all(is.na(opp$boutNumber)),
             "a field table without boutNumber gives an NA integer column")
 with_bout <- fixture_science_source()
