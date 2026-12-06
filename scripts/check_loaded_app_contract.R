@@ -15,7 +15,8 @@ root <- if (file.exists("ui.R")) "." else ".."
 path <- function(...) file.path(root, ...)
 
 r_files <- c("global.R", "ui.R", "server.R", "R/inv_helpers.R",
-             "R/report_pdf.R", "R/sampling_notes.R")
+             "R/report_pdf.R", "R/sampling_notes.R", "R/annual_signals.R",
+             "R/climate.R")
 for (file in r_files) {
   parsed <- tryCatch(parse(file = path(file)), error = identity)
   expect(!inherits(parsed, "error"), sprintf("%s parses", file))
@@ -56,7 +57,7 @@ loaded_r <- paste(text[c("global.R", "ui.R", "server.R", "R/inv_helpers.R",
 approved_bsicons_0_1_2 <- c(
   "123", "arrow-left-circle", "braces", "bug-fill", "calendar3",
   "camera-fill", "check2-square", "chevron-down", "circle-half", "clipboard-data",
-  "clock-history", "compass", "diagram-3", "exclamation-octagon-fill",
+  "clock-history", "cloud-sun", "compass", "diagram-3", "exclamation-octagon-fill",
   "eraser-fill", "eye", "file-earmark-pdf", "file-earmark-spreadsheet", "fingerprint",
   "flag", "geo-alt-fill", "globe-americas", "graph-up", "info-circle",
   "info-circle-fill", "journal-text", "layers", "layers-half", "list-check",
@@ -1024,5 +1025,23 @@ expect(as.Date("2019-04-02") %in% syca_breaks &&
 expect(length(environment$inv_mean_identified_by_stratum(
   bundles$SYCA$opportunities)) == 0L,
   "bundles without n_individuals_identified show no identified column")
+
+# The climate driver card on the Event strata tab (R/climate.R is the shared
+# layer; R/annual_signals.R builds and reads the yearly feed).
+expect(grepl('climate_load("data/climate_aquatic.rds")', text[["global.R"]], fixed = TRUE) &&
+         grepl('read_app_rds("data/annual_signals.rds")', text[["global.R"]], fixed = TRUE) &&
+         grepl("inv_annual_signals_problems(CLIM_FEED)", text[["global.R"]], fixed = TRUE),
+       "global.R loads the aquatic weather file and a yearly feed that meets its contract")
+expect(grepl('uiOutput("climateDriver")', text[["ui.R"]], fixed = TRUE) &&
+         grepl('"climResponse"', text[["ui.R"]], fixed = TRUE),
+       "the Event strata tab carries the climate card and its switch")
+expect(grepl("survey_month = month", text[["server.R"]], fixed = TRUE),
+       "the card passes each site's usual bout month to the layer")
+expect(grepl("ln$note", text[["server.R"]], fixed = TRUE) &&
+         grepl("ln$pixel_caveat", text[["server.R"]], fixed = TRUE),
+       "the card shows the layer's survey note and pixel caveat when it returns them")
+expect(grepl("label_positions(", text[["server.R"]], fixed = TRUE) &&
+         !grepl("output_climScatter", text[["server.R"]], fixed = TRUE),
+       "the card's scatter places year labels with label_positions() and never reads its width")
 
 cat(sprintf("Loaded-app contract checks passed (%d checks).\n", checks))

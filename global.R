@@ -55,6 +55,8 @@ source("R/site_metadata.R", local = FALSE)
 source("R/inv_helpers.R",   local = FALSE)
 source("R/sampling_notes.R", local = FALSE)
 source("R/report_pdf.R",    local = FALSE)
+source("R/climate.R",       local = FALSE)
+source("R/annual_signals.R", local = FALSE)
 
 NEON_DPID <- "DP1.20120.001"   # Macroinvertebrate collection
 NEON_RELEASE <- "RELEASE-2026"
@@ -268,6 +270,37 @@ DATA_THROUGH <- if (!is.null(SITE_INDEX) && nrow(SITE_INDEX)) local({
   through <- suppressWarnings(as.Date(SITE_INDEX$collectDate_max))
   if (any(!is.na(through))) as.character(max(through, na.rm = TRUE)) else NA_character_
 }) else NA_character_
+
+# ---------------------------------------------------------------------------
+# The climate driver card on the Event strata tab. R/climate.R is the suite's
+# shared layer (version 2026-12-2): Daymet weather at each aquatic site's own
+# coordinates and the stated driver table, data/driver_priors.csv. The yearly
+# numbers are this app's feed, data/annual_signals.rds (R/annual_signals.R),
+# the same file the Atlas reads. A missing or failing file hides the card and
+# changes nothing else.
+# ---------------------------------------------------------------------------
+CLIM <- tryCatch(climate_load("data/climate_aquatic.rds"), error = function(e) {
+  warning("climate_load('data/climate_aquatic.rds'): ", conditionMessage(e))
+  NULL
+})
+CLIM_FEED <- if (length(BUNDLED)) read_app_rds("data/annual_signals.rds") else NULL
+clim_feed_problems <- if (is.null(CLIM_FEED)) character(0) else
+  inv_annual_signals_problems(CLIM_FEED)
+if (!is.null(CLIM_FEED) && !length(clim_feed_problems) &&
+    (!identical(attr(CLIM_FEED, "product"), NEON_DPID) ||
+     !identical(attr(CLIM_FEED, "release"), NEON_RELEASE))) {
+  clim_feed_problems <- "its product or release differs from the app's"
+}
+if (length(clim_feed_problems)) {
+  warning("data/annual_signals.rds is not used: ",
+          paste(clim_feed_problems, collapse = "; "))
+  CLIM_FEED <- NULL
+}
+# The month each site's bouts centre on, so the layer picks the rain season a
+# survey follows where a setting has two (SYCA).
+CLIM_SURVEY_MONTH <- if (!is.null(CLIM_FEED)) attr(CLIM_FEED, "survey_month", exact = TRUE) else NULL
+# The card tests the stated drivers only; it tries no other weather windows.
+CLIM_EXPLORE <- NULL
 
 # ---------------------------------------------------------------------------
 # The search index carries exact-stratum taxon support rows and the same

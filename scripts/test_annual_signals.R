@@ -155,7 +155,24 @@ sm <- attr(feed, "survey_month")
 check(sm[["SYCA"]] %in% 3:6, "SYCA's bouts centre on spring")
 words <- unlist(c(feed$note, attr(feed, "thin_rule"), attr(feed, "signals"), feed$unit))
 check(!any(grepl("\\b(drives|drove|causes|caused|explains|explained)\\b", words, ignore.case = TRUE)) &&
-        !any(grepl("—", words)), "the feed's words keep the house rules")
+        !any(grepl("\u2014", words)), "the feed's words keep the house rules")
+
+# ---- the card's helpers --------------------------------------------------------------------
+check(identical(inv_signal_stratum_words("Riffle, Surber sampler"), "the riffle, with the Surber sampler") &&
+        identical(inv_signal_stratum_words("Step pool, Hess sampler"), "the step pool, with the Hess sampler"),
+      "the stratum reads as words inside a sentence")
+left <- inv_signal_left_out(rows("SYCA", "inv_density"))
+check(identical(left$year, c(2018L, 2021L)) && grepl("^No usable sample: ", left$reason[1]) &&
+        grepl("^Thin: ", left$reason[2]), "SYCA's modal lists 2018 and 2021 as left out, each with its reason")
+check(!nrow(inv_signal_left_out(NULL)) && !nrow(inv_signal_left_out(rows("CRAM", "inv_ept_share"))),
+      "no feed rows, no years left out")
+pos <- label_positions(c(1, 1.02, 5, 9), c(2, 2.01, 7, 3))
+check(length(pos) == 4L && all(pos %in% c("top center", "bottom center", "middle right", "middle left")) &&
+        pos[1] != pos[2], "two close points put their year labels on different sides")
+check(identical(label_positions(numeric(), numeric()), character(0)), "no points, no labels")
+series <- inv_signal_series(feed, "SYCA", "inv_ept_share")
+check(identical(series$year, c(2019L, 2020L, 2022L, 2023L, 2024L)),
+      "the test series leaves out SYCA's dry 2018 and thin 2021")
 
 # ---- the card --------------------------------------------------------------------------
 CLIM <- climate_load("data/climate_aquatic.rds")
@@ -177,7 +194,7 @@ for (site in sites) for (signal in names(INV_SIGNALS_CARD_WORDS)) {
   text <- unlist(ln[setdiff(names(ln), "tier")])
   check(!any(grepl("\\b(drives|drove|causes|caused|explains|explained)\\b", text, ignore.case = TRUE)),
         sprintf("%s: no card line says drives, causes or explains", label))
-  check(!any(grepl("—", text)), sprintf("%s: no em dash", label))
+  check(!any(grepl("\u2014", text)), sprintf("%s: no em dash", label))
   check(!any(grepl("(^|[.!?] )[pP] ", text)) && !any(grepl("\\bP\\s*=", text)),
         sprintf("%s: p is lower case and never starts a sentence", label))
   L <- lead_of(k$test)
