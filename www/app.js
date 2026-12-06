@@ -88,15 +88,24 @@ function smtLoadStart(label) {
   }
   var siteEl = document.getElementById("loadSite");
   if (siteEl) siteEl.textContent = siteText;
+  // Every load opens with the note the page was built with. The first start
+  // keeps that text in data-base and each start puts it back, so a load never
+  // opens with an earlier load's 90 s note (as in Plant Phenology's
+  // smtLoadStart()).
+  var note = document.querySelector(".load-note");
+  if (note) { if (!note.dataset.base) note.dataset.base = note.textContent; note.textContent = note.dataset.base; }
   ov.style.display = "flex";
   if (navigator.vibrate && navigator.userActivation && navigator.userActivation.isActive) {
     try { navigator.vibrate(12); } catch (e) {}
   }
+  // Safety net so it can never stick: a note at 90 s, then the lift 5 s later.
+  // Each step stores its timer in smtSafetyTimer, so smtLoadDone() and the next
+  // smtLoadStart() clear whichever step is pending and an earlier load's lift
+  // cannot close a later load's overlay (as in Small Mammal's smtLoadStart()).
   clearTimeout(smtSafetyTimer);
   smtSafetyTimer = setTimeout(function () {
-    var note = document.querySelector(".load-note");
     if (note) note.textContent = "Still working. A large site can take a moment.";
-    setTimeout(smtLoadDone, 5000);
+    smtSafetyTimer = setTimeout(smtLoadDone, 5000);
   }, 90000);
 }
 function smtLoadDone() {
