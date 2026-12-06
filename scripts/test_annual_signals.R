@@ -1,0 +1,209 @@
+#!/usr/bin/env Rscript
+# Tests for the yearly numbers behind the climate driver card: the bout-season
+# rule, the stratum and thin rules, the committed feed (data/annual_signals.rds)
+# and the card lines the app shows from it. Offline: fixtures, the committed
+# bundles and the committed weather file.
+#   Rscript --vanilla scripts/test_annual_signals.R
+
+source("R/sampling_notes.R")
+source("R/annual_signals.R")
+source("R/climate.R")
+
+checks <- 0L
+check <- function(ok, label) {
+  checks <<- checks + 1L
+  if (!isTRUE(ok)) stop(sprintf("Check failed: %s", label), call. = FALSE)
+}
+d <- function(x) as.Date(x)
+
+# ---- the bout-season rule from dates ----------------------------------------------
+# Three full years with bouts on day 100, 200 and 300: K = 3, centres 100, 200, 300.
+full <- d(c("2019-04-10", "2019-07-19", "2019-10-27", "2020-04-09", "2020-07-18",
+            "2020-10-26", "2021-04-10", "2021-07-19", "2021-10-27"))
+check(identical(inv_date_bout_seasons(full), rep(1:3, 3)), "a year with K bouts numbers them 1 to K by date")
+check(identical(inv_date_bout_seasons(rev(full)), rev(rep(1:3, 3))), "seasons come back in the order the dates were given")
+fewer <- c(full, d(c("2022-04-12", "2022-10-30", "2023-07-20", "2026-05-30")))
+check(identical(inv_date_bout_seasons(fewer)[10:13], c(1L, 3L, 2L, 1L)),
+      "a year with fewer bouts keeps their order and takes the nearest seasons (spring and autumn are 1 and 3; a tie goes to the earlier season)")
+more <- c(full, d(c("2024-04-05", "2024-04-25", "2024-07-15", "2024-10-20",
+                    "2025-04-10", "2025-05-30", "2025-07-19", "2025-10-27")))
+check(identical(inv_date_bout_seasons(more)[10:17], c(1L, 1L, 2L, 3L, 1L, 1L, 2L, 3L)),
+      "a year with more bouts gives each its nearest season, a tie to the earlier one")
+ties <- d(c("2019-04-10", "2019-10-27", "2020-04-09", "2020-10-26", "2021-04-10",
+            "2021-07-19", "2021-10-27", "2022-04-10", "2022-07-19", "2022-10-27"))
+check(identical(inv_date_bout_seasons(ties), c(1L, 3L, 1L, 3L, 1L, 2L, 3L, 1L, 2L, 3L)),
+      "when two bout counts are equally common, K is the larger")
+drift <- c(full, d(c("2023-06-09", "2023-08-18", "2023-11-16")))
+check(identical(inv_date_bout_seasons(drift)[10:12], 1:3), "a full year that ran late is still numbered 1 to K")
+check(identical(inv_date_bout_seasons(as.Date(character())), integer()), "no dates give no seasons")
+check(inherits(tryCatch(inv_date_bout_seasons(d(c("2020-04-10", NA))), error = identity), "error"),
+      "a bout without a date stops the build")
+
+# ---- NEON's boutNumber, when the bundle carries it ----------------------------------
+fx_opp <- function(dates, bout = NULL, practical = TRUE) {
+  o <- data.frame(eventID = paste0("FX.", format(d(dates), "%Y%m%d")),
+                  collectDate = as.POSIXct(paste(dates, "17:00:00"), tz = "UTC"),
+                  siteID = "FX", sampleID = paste0("FX.", seq_along(dates)),
+                  sampling_practical = practical, stringsAsFactors = FALSE)
+  if (!is.null(bout)) o$boutNumber <- as.integer(bout)
+  o
+}
+neon_dates <- c(as.character(full), "2022-04-12", "2022-10-30")
+ev <- inv_bout_seasons(fx_opp(neon_dates, c(rep(1:3, 3), 1L, 2L)))
+check(identical(attr(ev, "bout_source"), "NEON boutNumber"), "a whole boutNumber on every bout, rising with the date, is used")
+check(identical(ev$bout[ev$year == 2022], c(1L, 2L)), "NEON's number wins over the date rule (which would say 1 and 3)")
+ev <- inv_bout_seasons(fx_opp(neon_dates))
+check(identical(attr(ev, "bout_source"), "bout season from collection dates (the bundle has no boutNumber)"),
+      "a bundle without boutNumber takes its seasons from the dates")
+check(identical(ev$bout[ev$year == 2022], c(1L, 3L)), "the date rule gives spring and autumn seasons 1 and 3")
+gap <- fx_opp(neon_dates, c(rep(1:3, 3), NA, 2L))
+check(grepl("not one boutNumber per bout", attr(inv_bout_seasons(gap), "bout_source")),
+      "a practical bout without a number sends every bout to the date rule")
+gap$sampling_practical[10] <- FALSE
+ev <- inv_bout_seasons(gap)
+check(identical(attr(ev, "bout_source"), "NEON boutNumber") && is.na(ev$bout[10]),
+      "a bout where every sample was impractical may lack a number")
+two <- fx_opp(c(neon_dates, "2022-04-12"), c(rep(1:3, 3), 1L, 2L, 2L))
+check(grepl("not one boutNumber per bout", attr(inv_bout_seasons(two), "bout_source")),
+      "two numbers inside one bout send every bout to the date rule")
+back <- fx_opp(neon_dates, c(rep(1:3, 3), 2L, 1L))
+check(grepl("does not rise with the date", attr(inv_bout_seasons(back), "bout_source")),
+      "numbers that fall with the date send every bout to the date rule")
+odd <- fx_opp(neon_dates, c(rep(1:3, 3), 1L, 0L))
+check(grepl("not one boutNumber per bout", attr(inv_bout_seasons(odd), "bout_source")),
+      "a bout number below 1 is not a number")
+
+# ---- the committed bundles ---------------------------------------------------------
+bundle <- function(site) readRDS(file.path("data", "sites", paste0(site, ".rds")))$opportunities
+on_dates <- function(o) !"boutNumber" %in% names(o)
+seasons_in <- function(site, year) {
+  o <- bundle(site); ev <- inv_bout_seasons(o)
+  if (!on_dates(o)) {
+    check(identical(attr(ev, "bout_source"), "NEON boutNumber"),
+          sprintf("%s carries boutNumber, and it meets the rule (%s); review R/annual_signals.R",
+                  site, attr(ev, "bout_source")))
+    return(NULL)
+  }
+  ev$bout[ev$year == year]
+}
+s <- seasons_in("ARIK", 2014L)
+if (!is.null(s)) check(identical(s, c(2L, 3L)), "ARIK 2014 (July and September) is the summer and autumn bouts")
+s <- seasons_in("SYCA", 2019L)
+if (!is.null(s)) check(identical(s, c(1L, 2L, 2L, 3L)), "SYCA 2019's two April bouts share the spring season")
+s <- seasons_in("MAYF", 2014L)
+if (!is.null(s)) check(identical(s, 3L), "MAYF's first bout, November 2014, is the autumn season")
+
+for (site in c("WALK", "KING", "CUPE")) {
+  o <- bundle(site)
+  base <- inv_site_annual_signals(site, o)
+  st <- attr(base, "stratum")
+  in_stratum <- o$aquaticSiteType %in% st$aquaticSiteType & o$habitatType %in% st$habitatType &
+    o$samplerType %in% st$samplerType
+  streon <- inv_streon_rows(o)
+  check(any(in_stratum & streon & o$density_eligible %in% TRUE),
+        sprintf("%s has STREON-reach samples in its stratum, so the next check means something", site))
+  o2 <- o
+  o2$sample_density_m2[streon] <- 1e9
+  o2$pct_ept_of_all_estimated_count[streon] <- 100
+  check(identical(inv_site_annual_signals(site, o2)$value, base$value),
+        sprintf("%s: samples from the STREON reach never enter the yearly number", site))
+}
+for (site in c("REDB", "MAYF", "KING")) {
+  o <- bundle(site)
+  base <- inv_site_annual_signals(site, o)
+  st <- attr(base, "stratum")
+  other <- o$aquaticSiteType %in% st$aquaticSiteType & o$habitatType %in% st$habitatType &
+    !(o$samplerType %in% st$samplerType)
+  check(any(other), sprintf("%s's habitat was also sampled with another sampler", site))
+  o2 <- o
+  o2$sample_density_m2[other] <- 1e9
+  o2$pct_ept_of_all_estimated_count[other] <- 100
+  check(identical(inv_site_annual_signals(site, o2)$value, base$value),
+        sprintf("%s: another sampler's samples never enter the yearly number", site))
+}
+
+# ---- the committed feed --------------------------------------------------------------
+feed <- readRDS("data/annual_signals.rds")
+check(!length(inv_annual_signals_problems(feed)), "data/annual_signals.rds meets neon-annual-signals-v1")
+check(identical(setdiff(names(attributes(feed)), c("names", "row.names", "class")), INV_SIGNALS_ATTRS),
+      "the feed carries exactly the Atlas attributes plus survey_month")
+rows <- function(site, signal) feed[feed$site == site & feed$signal == signal, , drop = FALSE]
+syca <- rows("SYCA", "inv_density")
+check(is.na(syca$value[syca$year == 2018]) && syca$thin[syca$year == 2018] &&
+        grepl("No usable sample: .*recorded dry", syca$note[syca$year == 2018]),
+      "SYCA's dry 2018 is listed with no value and says it was dry")
+check(isTRUE(syca$thin[syca$year == 2021]) && grepl("Thin: 1 bout", syca$note[syca$year == 2021]),
+      "SYCA 2021 had one usable bout and is thin")
+for (site in c("CRAM", "PRPO", "FLNT", "BLWA", "TOMB"))
+  check(!nrow(rows(site, "inv_ept_share")) && nrow(rows(site, "inv_density")) > 0L,
+        sprintf("%s (a lake or river) has collection density and no EPT share", site))
+for (site in c("POSE", "WALK", "COMO", "SYCA"))
+  check(nrow(rows(site, "inv_ept_share")) > 0L, sprintf("%s (a wadeable stream) has EPT share", site))
+redb <- rows("REDB", "inv_density")
+check(all(redb$thin[redb$year %in% 2018:2019]) &&
+        grepl("also sampled with a Surber sampler", redb$note[redb$year == 2018]) &&
+        grepl("also sampled with a modified kicknet sampler", redb$note[redb$year == 2019]),
+      "REDB's years where another sampler replaced the Hess sampler in a bout are thin and say so")
+check(!any(grepl("also sampled with", feed$note[feed$site == "MAYF"])),
+      "MAYF's snag samples, taken beside the core samples, are not a sampler change")
+check(all(grepl("^[A-Z][^.]* sampler[.]", feed$note)), "every note starts with the stratum")
+check(all(feed$thin[feed$effort < INV_SIGNALS_MIN_BOUTS]) && all(feed$effort[is.na(feed$value)] == 0),
+      "a year with fewer than 2 bouts is thin, and a year with no value counts no bout")
+check(all(feed$thin | (feed$effort >= INV_SIGNALS_MIN_BOUTS & is.finite(feed$value))),
+      "every year a test may use has a value from at least 2 bouts")
+sm <- attr(feed, "survey_month")
+check(sm[["SYCA"]] %in% 3:6, "SYCA's bouts centre on spring")
+words <- unlist(c(feed$note, attr(feed, "thin_rule"), attr(feed, "signals"), feed$unit))
+check(!any(grepl("\\b(drives|drove|causes|caused|explains|explained)\\b", words, ignore.case = TRUE)) &&
+        !any(grepl("—", words)), "the feed's words keep the house rules")
+
+# ---- the card --------------------------------------------------------------------------
+CLIM <- climate_load("data/climate_aquatic.rds")
+check(!is.null(CLIM), "the committed weather file loads")
+card <- function(site, signal, month = unname(sm[[site]])) {
+  w <- INV_SIGNALS_CARD_WORDS[[signal]]
+  test <- climate_driver_test(CLIM, site, signal, inv_signal_series(feed, site, signal), survey_month = month)
+  list(test = test, lines = climate_card_lines(test, w[["noun"]], w[["plural"]]))
+}
+lead_of <- function(test) if (is.null(test$links)) NULL else test$links[test$links$role == "lead", , drop = FALSE][1, ]
+sites <- sort(unique(feed$site))
+check(length(sites) == 34L, "the feed covers the 34 sites")
+tally <- list()
+for (site in sites) for (signal in names(INV_SIGNALS_CARD_WORDS)) {
+  k <- card(site, signal)
+  ln <- k$lines
+  label <- sprintf("%s %s", site, signal)
+  check(!is.null(ln) && nzchar(ln$setting), sprintf("%s: the card has a setting line", label))
+  text <- unlist(ln[setdiff(names(ln), "tier")])
+  check(!any(grepl("\\b(drives|drove|causes|caused|explains|explained)\\b", text, ignore.case = TRUE)),
+        sprintf("%s: no card line says drives, causes or explains", label))
+  check(!any(grepl("—", text)), sprintf("%s: no em dash", label))
+  check(!any(grepl("(^|[.!?] )[pP] ", text)) && !any(grepl("\\bP\\s*=", text)),
+        sprintf("%s: p is lower case and never starts a sentence", label))
+  L <- lead_of(k$test)
+  if (!is.null(L) && nrow(L) && !is.na(L$n) && L$n < 6L)
+    check(!any(grepl("r = ", text, fixed = TRUE)), sprintf("%s: no r under 6 year-pairs", label))
+  if (identical(ln$tier, "none"))
+    check(grepl("^No weather driver is stated for ", ln$driver), sprintf("%s: a card with no driver says so", label))
+  tally[[label]] <- ln$tier
+}
+syca <- card("SYCA", "inv_ept_share")
+check(identical(lead_of(syca$test)$driver, "precip_winter") &&
+        identical(syca$lines$driver, "Expected main driver: October to March rain."),
+      "SYCA's spring bouts test EPT share against the winter rain before them")
+late <- card("SYCA", "inv_ept_share", month = 9L)
+check(identical(late$lines$tier, "none"), "a late-summer survey month would leave SYCA with no stated driver, so the month is passed through")
+como <- card("COMO", "inv_density")
+check(identical(lead_of(como$test)$driver, "swe_max_mm") && !is.null(como$lines$pixel_caveat),
+      "COMO tests collection density against peak snow and carries the pixel caveat")
+cram <- card("CRAM", "inv_density")
+check(identical(cram$lines$tier, "none") && grepl("^Waiting for ", cram$lines$caveat),
+      "a lake states no driver for collection density and says what it waits for")
+cram_ept <- card("CRAM", "inv_ept_share")
+check(identical(cram_ept$lines$tier, "none") && grepl("not published for lakes", cram_ept$lines$driver),
+      "the EPT share card at a lake says the share is not published there")
+
+tiers <- unlist(tally)
+cat(sprintf("Card tiers over %d site-responses: %s\n", length(tiers),
+            paste(sprintf("%s %d", names(table(tiers)), as.integer(table(tiers))), collapse = ", ")))
+cat(sprintf("Yearly feed and card checks passed (%d checks).\n", checks))
