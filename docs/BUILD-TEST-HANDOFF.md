@@ -1,5 +1,50 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-05: shared layer 2026-12-3, optional bout number, steadied chart widths (America/Phoenix)
+
+- Same branch `drivers/2026-12-2` and draft pull request #19 to `main`, on top
+  of the 2026-12-2 entry below (head `7ee5a70`). Nothing is merged.
+- The five layer files are re-copied byte for byte from the 2026-12-3 release:
+  `R/climate.R` (md5 `bb8fc3a7`), `data/driver_priors.csv` (`1d82047d`),
+  `data/climate_aquatic.rds` (`6b836831`), `data/aquatic_settings.csv`
+  (`4b65e621`) and `scripts/test_climate.R` (`bd4ad47a`, 80 checks, 4
+  skipped in an app copy). The version comments in `global.R` and
+  `ci/test.sh` follow.
+- `boutNumber` is no longer a required source column (lead decision: no one
+  has confirmed every release publishes it). A field table without it passes
+  the source contract and the producer writes NA. A site takes NEON's numbers
+  only when every bout with a practical sample has one and they rise with the
+  date; otherwise its seasons come from the dates. New fixtures run the source
+  contract and the producer without the column, and
+  `scripts/test_annual_signals.R` builds the feed from the committed bundles
+  four ways (no column, all NA, numbers equal to the date rule, those numbers
+  with one SYCA bout missing): all four are identical.
+- Five charts read `session$clientData` widths directly. They now use the
+  steadied `chart_width()` from Small Mammal pull request 111 (24 px). Headless
+  Chromium at 1440 px with a 15 px page scrollbar: six 17 px width changes
+  redrew each chart 6 times before and 0 times after; first load and each
+  tab's first show drew each chart once in both; 420 px still redraws once.
+  `scripts/check_loaded_app_contract.R` (172 checks) fails on a raw width read.
+- Card pins follow 2026-12-3: every no-driver card says what it waits for, the
+  pixel caveat prints on both cards at the nine sites in
+  `CLIMATE_AQUATIC_PIXEL_CAVEAT_SITES`, and REDB's EPT share states no driver.
+  Cards: 58 no driver, 7 no clear link yet, 1 suggestive (WLOU collection
+  density), 2 at 5 of 6 years (SYCA EPT share, TECR collection density).
+- The card modal now prints p and r as the card does (three places under 0.1,
+  a minus sign), and its driver table fits a 390 px and a 360 px screen.
+- Em dashes removed from the titles of `docs/SCIENCE-CONTRACT.md`,
+  `docs/EXPERT-REVIEW.md` and `docs/DRIVER-KNOWLEDGE-PACKAGE.md` and from one
+  table cell.
+- Release identity: `sha256:073767e2e8bdbdee831a12e502a6482c0e1ea4fed57b74d1ee3e97180ca806f4`
+  at `7ee5a70`, now
+  `sha256:2eaab0e412b98d5b09fbc5e799b3012ec2ccccdd02ef6346925f870d21b6ce3f`. No
+  bundle, release contract or package record changed; the feed is unchanged.
+- `BOOT_PORT=7453 bash ci/local.sh` passed (macOS arm64, R 4.5.2). Browser walk
+  at 1440 and 390 px for WLOU, SYCA, COMO, CRAM, REDB and CUPE: no console
+  error.
+- Left: the `check` run on the pull request, the owner's review and merge, and
+  the `live` workflow after the merge.
+
 ## 2026-12-05: climate driver card, shared layer 2026-12-2 (America/Phoenix)
 
 - Branch `drivers/2026-12-2` from `origin/main` at `9ba6bae`, for a draft pull
