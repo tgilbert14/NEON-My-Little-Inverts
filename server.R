@@ -856,7 +856,9 @@ server <- function(input, output, session) {
     links <- t$links
     tab <- if (!is.null(links) && nrow(links)) {
       fmt_r <- function(r) ifelse(is.finite(r), sprintf("%+.2f", r), "")
-      fmt_p <- function(p) ifelse(is.finite(p), ifelse(p < 0.001, "under 0.001", formatC(p, format = "f", digits = 2)), "")
+      # p with the card's digits (climate_card_lines()): three under 0.1, else two.
+      fmt_p <- function(p) ifelse(!is.finite(p), "", ifelse(p < 0.001, "under 0.001",
+        ifelse(p < 0.1, formatC(p, format = "f", digits = 3), formatC(p, format = "f", digits = 2))))
       role <- c(lead = "Expected main driver", second = "Second stated driver", explore = "Also tried")[links$role]
       tags$table(class = "table table-sm clim-table",
         tags$thead(tags$tr(tags$th("Driver"), tags$th("Role"), tags$th("Lag, years"), tags$th("Pairs"),
