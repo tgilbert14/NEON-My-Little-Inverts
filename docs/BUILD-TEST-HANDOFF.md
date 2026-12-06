@@ -1,5 +1,85 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-06: focus moves to the hero band after a load that opened a site (America/Phoenix)
+
+- Branch `fix/focus-after-load` from `origin/main` at `6a99032`, for a draft
+  pull request to `main`. Nothing is merged. The lead's decision on items 4
+  and 5 (option c): Mosquito's focus after a load with Water Chemistry's
+  guard, in this app, Plant Phenology and Small Mammal.
+- Before: the app moved no focus after a load. After a cold `?site=` load or a
+  picker switch, focus stayed on the page body, and a switch by key left the
+  page 542 px (1440) or 663 px (390) down with the hero band out of view.
+- Changes:
+  - `server.R`: `ingest()`'s `loadDone`, sent from `session$onFlushed()`, now
+    carries `list(ok = TRUE)`. The three refused loads still send `list()`.
+  - `www/app.js`: `smtFocusHeroBand()` and `smtFocusHeroOnNextRender()` from
+    Mosquito `aa0426a`, with the guard from Water Chemistry `0adbb69`
+    (`wcFocusBand`). The `loadDone` handler lifts the overlay, then on ok
+    focuses `#heroStats .hero-band` (`tabindex="-1"`) unless the person is on
+    a visible control outside the splash and the map popup. It focuses with
+    `preventScroll`; when the band's top is off screen the page goes to the
+    top. A scroll still running at ready is stopped first (an instant
+    `scrollTo` to the current position). If the band is not in place at ready,
+    focus waits for the hero's next render (15 s limit).
+  - `www/inverts.css`: the picker's ring (`#site-picker-start` in
+    `poster.css`: 3 px #0e8f9c, offset 5 px) for keyboard focus; none for
+    pointer focus.
+- Why the scroll stop: `www/styles.css` sets `html { scroll-behavior: smooth;
+  }`. On the first build, in 3 of 13 keyboard switches at 390 px the
+  browser's own scroll toward the focused Explore button was still running
+  when ready landed; in one, the band was at 32 px, took focus in place, and
+  came to rest at -544 px (scrollY 663). A probe case that starts a smooth scroll from 0 to
+  700 px right before ready left the focused band off screen without the stop
+  (scrollY 690 at 1440, 700 at 390) and in view at scrollY 0 with it.
+- Checks: `scripts/check_loaded_app_contract.R` (180 checks, was 176): one
+  `loadDone` carries `ok = TRUE`, from `session$onFlushed()`, and every other
+  sends `list()`; the handler focuses only on ok and nothing else calls
+  `smtFocusHeroBand()`; the focus keeps the guard, stops a running scroll, sets
+  `tabindex -1`, uses `preventScroll` and goes to the top only when the band is
+  off screen; the ring. The existing `smtLoadDone()` check reads the new
+  handler. On `main` the first new check fails ("server.R: one loadDone
+  carries ok = TRUE, ..."), and each of 13 mutants fails the matching check
+  (ok on a refused send or on none; no ok gate; no guard; no splash and popup
+  in the guard; no `preventScroll`; always to the top; no `tabindex`; no
+  scroll stop; the stop after the measure; no ring; an extra focus caller; an
+  extra `smtLoadDone()` caller).
+- Measured on macOS arm64, R 4.5.2, headless Chromium 151, `git archive` of
+  `main` and of `78e4b91`, `INV_LIVE=0`, no NEON token, every non-local
+  request refused. One session per width (cold `?site=SYCA`, then picker
+  switches), and a second for the cold case with the help button focused
+  before ready.
+
+  | at 1440 and 390 px | `main` | branch |
+  | --- | --- | --- |
+  | cold `?site=SYCA` | page body | band focused, ring shown, in view, scrollY 0 |
+  | switch by key (Enter on HOPB's Explore) | page body, page left 542 / 663 px down | band focused, ring shown, in view, scrollY 0 |
+  | switch by mouse (SYCA's Explore) | page body | band focused, no ring (pointer), in view, scrollY 0 |
+  | help button focused before ready, switch | help button, page ends 892 / 233 px down | help button, page ends 892 / 233 px down |
+  | help button focused before ready, cold | help button | help button |
+  | a smooth scroll from 0 to 700 px running at ready | page body, page at 690 / 700 px | band focused, in view, scrollY 0 |
+  | refused (`siteExplore` ZZZZ, focus on body) | page body, `loadDone` `[]` | page body, `loadDone` `[]` |
+  | console errors | 0 | 0 |
+
+  Screenshots at 1440 and 390 px show the whole ring around the band; no
+  ancestor clips it. `scripts/check_tab_after_load.mjs` on `78e4b91`: 5 of 5
+  sites keep the chosen tab (exit 0).
+- Release identity:
+  `sha256:7c134c5977c83ae528d0e4446b559289575f3f89e161d6fb0666172ffe8b6ef8`
+  at `6a99032`, now
+  `sha256:2b4c91a2c5b400402f862cc6620fa6ca3ed1e6f2bc01d909188001c02ef588e7`
+  (`server.R`, `www/app.js`, `www/inverts.css`). No bundle, release contract
+  or package record changed.
+- `BOOT_PORT=7494 bash ci/local.sh` passed.
+- Not verified: WebKit and Firefox (Chromium only), a screen reader's reading
+  of the focused band, a real phone, the deployed app, and the next-render
+  fallback (in every measured load the band was in place at ready).
+- Open, not changed here: the 90 s safety net's 5 s lift in `smtLoadStart()`
+  is a bare `setTimeout(smtLoadDone, 5000)`, so a late lift can close a later
+  load's overlay (Small Mammal stores it in `smtSafetyTimer`, PR 115), and the
+  overlay's "Still working" note is not reset at a new start.
+- Left: the `check` run on the pull request, the lead's review and merge, and
+  the `live` workflow after the merge.
+
 ## 2026-12-05: a tab chosen at ready stays chosen, the picker draws, boutNumber lines reach the reviewer (America/Phoenix)
 
 - Branch `fix/ready-after-flush` from `origin/main` at `835aa77`, for a draft
