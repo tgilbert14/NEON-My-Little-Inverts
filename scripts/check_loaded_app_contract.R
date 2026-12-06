@@ -1044,4 +1044,29 @@ expect(grepl("label_positions(", text[["server.R"]], fixed = TRUE) &&
          !grepl("output_climScatter", text[["server.R"]], fixed = TRUE),
        "the card's scatter places year labels with label_positions() and never reads its width")
 
+# Chart widths are steadied (Small Mammal pull request 111): no chart reads its
+# width from session$clientData; one observer per chart keeps a width until it
+# moves by 24 px, and every id a chart asks for is one that is watched.
+server_code <- sub("#.*$", "", strsplit(text[["server.R"]], "\n", fixed = TRUE)[[1]])
+client_reads <- grep("clientData", server_code, value = TRUE)
+ids_in <- function(pattern) {
+  found <- unlist(regmatches(server_code, gregexpr(pattern, server_code)))
+  unique(sub('.*"([A-Za-z]+)".*', "\\1", found))
+}
+width_list <- regmatches(text[["server.R"]],
+                         regexpr('CHART_WIDTH_IDS <- c\\([^)]*\\)', text[["server.R"]]))
+watched <- if (length(width_list)) {
+  gsub('"', "", regmatches(width_list, gregexpr('"[A-Za-z]+"', width_list))[[1]], fixed = TRUE)
+} else character()
+asked <- unique(c(ids_in('chart_width\\("[A-Za-z]+"\\)'),
+                  ids_in('series_axis\\([^,]+, "[A-Za-z]+"'),
+                  ids_in('taxon_chart_shape\\("[A-Za-z]+"\\)')))
+expect(length(client_reads) == 2L &&
+         any(grepl("session$clientData[[input_name]]", client_reads, fixed = TRUE)) &&
+         any(grepl("session$clientData$url_search", client_reads, fixed = TRUE)) &&
+         grepl("abs(x - cur) >= 24", text[["server.R"]], fixed = TRUE),
+       "the only clientData reads are the steadied width observer and the URL query")
+expect(length(watched) == 5L && length(asked) == 5L && setequal(asked, watched),
+       sprintf("every chart that asks for its width is watched (asked: %s)", paste(asked, collapse = ", ")))
+
 cat(sprintf("Loaded-app contract checks passed (%d checks).\n", checks))

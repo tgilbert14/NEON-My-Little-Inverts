@@ -116,6 +116,29 @@ server <- function(input, output, session) {
     }, character(1))
   }
 
+  # A chart's own width, steadied (from NEON-Small-Mammal-Tracker-App@58f93735
+  # server.R, pull request 111). A chart that reads its width straight from
+  # session$clientData is redrawn on every pixel of change, and each redraw
+  # swaps the chart for the loading spinner; a scrollbar that comes and goes
+  # moves the width by about 17 px and can keep that going. So a width is taken
+  # once and replaced only when it moves by 24 px or more, and a hidden chart
+  # (width 0) keeps its last width. These five charts change layout with their
+  # width; every chart_width() id must be listed here.
+  CHART_WIDTH_IDS <- c("overviewStatusPlot", "stratumDensityPlot",
+                       "stratumCompositionPlot", "taxonSupportPlot",
+                       "taxonCountPlot")
+  chart_widths <- reactiveValues()
+  for (id in CHART_WIDTH_IDS) local({
+    key <- id; input_name <- paste0("output_", id, "_width")
+    observe({
+      x <- session$clientData[[input_name]]
+      if (is.null(x) || !is.finite(x) || x <= 0) return()
+      cur <- isolate(chart_widths[[key]])
+      if (is.null(cur) || abs(x - cur) >= 24) chart_widths[[key]] <- x
+    }, priority = 100)
+  })
+  chart_width <- function(id) chart_widths[[id]]
+
   rv <- reactiveValues(
     bundle = NULL, meta = NULL, opportunities = NULL, strata = NULL,
     taxa = NULL, label = NULL, site = NULL, pendingSite = NULL
@@ -548,7 +571,7 @@ server <- function(input, output, session) {
     colors <- INV_STATUS_META$color[
       match(ledger$record_status, INV_STATUS_META$record_status)
     ]
-    width <- session$clientData[["output_overviewStatusPlot_width"]]
+    width <- chart_width("overviewStatusPlot")
     narrow <- is.numeric(width) && length(width) == 1L && width < 500
     ledger$card <- pin_card(
       paste0("status-", ledger$record_status), ledger$label,
@@ -1082,7 +1105,7 @@ server <- function(input, output, session) {
     data_range <- range(dates)
     pad <- max(45, round(as.numeric(diff(data_range)) * 0.03))
     x_range <- c(data_range[[1L]] - pad, data_range[[2L]] + pad)
-    width <- session$clientData[[paste0("output_", output_id, "_width")]]
+    width <- chart_width(output_id)
     marks <- inv_effort_marks(
       site_notes(), x_range, data_range = data_range,
       width_px = if (is.numeric(width) && length(width) == 1L) width else NA_real_,
@@ -1337,7 +1360,7 @@ server <- function(input, output, session) {
   # top 12, with wrapped names, on a phone, where 24 one-line names left the
   # bars about 60 px wide. Every shown name gets its own tick label.
   taxon_chart_shape <- function(output_id) {
-    width <- session$clientData[[paste0("output_", output_id, "_width")]]
+    width <- chart_width(output_id)
     narrow <- is.numeric(width) && length(width) == 1L && width > 0 && width < 500
     list(narrow = narrow, n = if (narrow) 12L else 24L)
   }
