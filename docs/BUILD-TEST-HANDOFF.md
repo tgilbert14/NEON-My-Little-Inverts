@@ -10,19 +10,19 @@
   (`4b65e621`) and `scripts/test_climate.R` (`bd4ad47a`, 80 checks, 4
   skipped in an app copy). The version comments in `global.R` and
   `ci/test.sh` follow.
-- `boutNumber` is no longer a required source column (lead decision: no one
-  has confirmed every release publishes it). A field table without it passes
-  the source contract and the producer writes NA. A site takes NEON's numbers
-  only when every bout with a practical sample has one and they rise with the
-  date; otherwise its seasons come from the dates. New fixtures run the source
-  contract and the producer without the column, and
-  `scripts/test_annual_signals.R` builds the feed from the committed bundles
-  five ways (no column, all NA, numbers equal to the date rule, those numbers
-  with one SYCA bout missing, those numbers left off the 72 bouts at 25 sites
-  in which no planned sample was taken): all five are identical, and the last
-  keeps NEON's path at all 34 sites. The committed bundles carry no
-  `boutNumber` (0 of 34), so NEON's path has run only on these numbers, which
-  copy the date rule; how NEON numbers its bouts is not yet seen.
+- `boutNumber` is no longer a required source column, and it never sets a
+  season (lead decisions: no one has confirmed every release publishes it or
+  seen how NEON fills it, so the feed must not change the day it arrives). A
+  field table without it passes the source contract and the producer writes
+  NA. Every bout season comes from the date rule. Where a bundle carries the
+  column, `scripts/build_annual_signals.R` prints per site how many bouts it
+  numbers differently from the date rule, and never fails on it. New fixtures
+  run the source contract and the producer without the column;
+  `scripts/test_annual_signals.R` counts 2 of 12 on a fixture with two such
+  bouts, and builds the same feed from the committed bundles with no column,
+  an all-NA column, and each year's bouts numbered 1, 2, 3 by date (39 of 902
+  bouts at 25 sites differ from the date rule). The committed bundles carry no
+  `boutNumber` (0 of 34).
 - Five charts read `session$clientData` widths directly. They now use the
   steadied `chart_width()` from Small Mammal pull request 111 (24 px). Headless
   Chromium at 1440 px with a 15 px page scrollbar: six 17 px width changes
@@ -37,11 +37,11 @@
 - The card modal now prints p and r as the card does (three places under 0.1,
   a minus sign), and its driver table fits a 390 px and a 360 px screen.
 - Em dashes removed from the titles of `docs/SCIENCE-CONTRACT.md`,
-  `docs/EXPERT-REVIEW.md` and `docs/DRIVER-KNOWLEDGE-PACKAGE.md` and from one
-  table cell.
+  `docs/EXPERT-REVIEW.md`, `docs/DRIVER-KNOWLEDGE-PACKAGE.md` and
+  `docs/data-bundling-pattern.md` and from one table cell.
 - Release identity: `sha256:073767e2e8bdbdee831a12e502a6482c0e1ea4fed57b74d1ee3e97180ca806f4`
   at `7ee5a70`, now
-  `sha256:2eaab0e412b98d5b09fbc5e799b3012ec2ccccdd02ef6346925f870d21b6ce3f`. No
+  `sha256:b0c30618480ef664bce6edd3e1b22c75010cb1cd32ce2554c1e7e6deb17d8374`. No
   bundle, release contract or package record changed; the feed is unchanged.
 - `BOOT_PORT=7453 bash ci/local.sh` passed (macOS arm64, R 4.5.2). Browser walk
   at 1440 and 390 px for WLOU, SYCA, COMO, CRAM, REDB and CUPE: no console
