@@ -218,6 +218,75 @@ CSV (`sampling_notes`, `streon_reach_samples`) and the notes CSV all read
   so it can include large or rare animals picked outside the subsample. It is
   not yet a fixed-count base: no 300-animal floor or rarefaction is built on it
   until that is checked against real tables.
+- **NEON's bout number, written from the next refresh.** The source contract now
+  requires `inv_fieldData` `boutNumber`, and the producer writes it on every
+  opportunity as published (a whole number from 1, else NA). This is an
+  additive change inside schema `2.1.0`: bundles built before it stay valid; the
+  release verifier accepts the base opportunity columns, the base followed by
+  the two laboratory-effort columns, or those followed by `boutNumber`, checks
+  its domain, and replays it from the raw field table. The committed
+  `RELEASE-2026` bundles do not carry it, so until the next full fetch the
+  yearly number below sets each bout's season from its date.
+
+## The yearly number behind the climate driver card
+
+The Event strata tab has one climate driver card per site (the suite's shared
+layer, `R/climate.R`). The card needs one number per site and calendar year, a
+grain this app did not have before. It is defined here and built only by
+`scripts/build_annual_signals.R` from the committed bundles into
+`data/annual_signals.rds` (rules in `R/annual_signals.R`). The same file is the
+feed the NEON Cross-Product Response Atlas reads (contract
+`neon-annual-signals-v1`).
+
+What the yearly number is:
+
+- **One stratum per site.** The water type, habitat and sampler with the most
+  usable years; coverage chooses it, the values never do (SYCA: run, core
+  sampler; COMO: riffle, Surber sampler). Only primary-stratum samples count,
+  and samples from the STREON reach are left out so every year comes from the
+  same reach. Every per-event view keeps them.
+- **Two signals.** `inv_density` is each bout's mean collection density over
+  the stratum's density-eligible samples, on a log10 scale. `inv_ept_share` is
+  each bout's mean EPT share over its positive-total count-eligible samples, in
+  percentage points, built for wadeable streams only.
+- **Set against the site's usual for each bout season.** Each bout's value
+  minus the site's mean for that bout season (the first, second or third bout
+  of the year), averaged over the year's bouts, so a year that missed a bout is
+  not read as a change. Seasons are NEON's `boutNumber` once the bundle carries
+  it and every bout with a practical sample has one number that rises with the
+  date. Until then they come from the collection dates: K is the most common
+  number of bouts in a year (ties to the larger); a year with K bouts numbers
+  them by date; each season's centre is the median day of year over those
+  years; a year with fewer bouts keeps their order and takes the nearest
+  distinct seasons; a year with more gives each bout its nearest season.
+- **Thin years.** A year is thin with fewer than 2 bouts or 4 usable samples in
+  the stratum, or when another sampler replaced this one in one of that year's
+  bouts (a sampler used beside it in the same bout, such as snag beside core at
+  MAYF, is not a replacement). Thin years keep their value, are drawn hollow on
+  the card's scatter, and are left out of every test. A year inside the series
+  with no usable sample has no value, and its note says why (SYCA 2018: all 15
+  planned run samples were recorded dry).
+
+What it is not:
+
+- Not population abundance or condition. Collection density is not population
+  density, and EPT share is descriptive, not a condition score.
+- Not comparable between sites. Each site's number is relative to its own usual
+  in its own stratum. The card tests one site against its own weather, never
+  compares r between sites, and the network view still shows no biological
+  value as a site ranking.
+- Not a pooled site mean. It never mixes water types, habitats or samplers;
+  a year where the sampler changed is thin, never blended.
+- Not a test of flow. The weather is Daymet at the site's coordinates; rain at
+  the sampling point is not stream discharge, and the card says what it waits
+  for where discharge is the expected driver. NEON moved its aquatic sampling
+  windows from January 2026; bouts after that may sit in other weeks, which the
+  date rule would need checking against.
+
+Every row's note names its stratum, and the thin rule, units and signal
+sentences travel with the file. `scripts/test_annual_signals.R` tests the bout
+rule, the stratum and thin rules and the committed feed;
+`scripts/check_annual_signals.R` proves the committed feed equals a fresh build.
 
 ## Acceptance invariants
 

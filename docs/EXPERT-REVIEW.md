@@ -314,6 +314,37 @@ revisions C and D, habitat labels that move between riffle, pool and step pool
 rarefaction or distinct-taxa estimate. The large-woody-debris kicknet samples at
 BLWA and TOMB keep their existing NEON flag marking, as the audit advised.
 
+## 2026-12 climate driver card
+
+The Event strata tab gains the suite's climate driver card: the shared layer
+`R/climate.R` (version 2026-12-2) with Daymet weather at each of the 34 aquatic
+sites' own coordinates and the stated driver table. The card reads a new yearly
+grain, defined in `docs/SCIENCE-CONTRACT.md` ("The yearly number behind the
+climate driver card") and built from the committed bundles by
+`scripts/build_annual_signals.R`. Measured on the committed bundles (R 4.5.2,
+macOS arm64, 2026-12-05):
+
+1. Each site's stratum is the water type, habitat and sampler with the most
+   usable years: 5 to 11 usable years per site, under 6 only at REDB, SYCA and
+   TECR. Samples from the STREON reach and from other samplers in the same
+   habitat never enter a site's number (`scripts/test_annual_signals.R` sets
+   them to absurd values and checks that nothing moves).
+2. 524 site-years from 2014 to 2024: 466 usable (278 collection density, 188
+   EPT share at the 24 wadeable stream sites), 58 thin, 18 with no value (SYCA
+   2018: all 15 planned run samples were recorded dry).
+3. Of 68 site-responses, 57 state no weather driver and say what they wait for
+   where the table names it. Of the 11 with a stated driver, 1 is suggestive
+   (WLOU collection density), 7 show no clear link, and 3 have 5 of the 6
+   years a test needs (SYCA and REDB EPT share, TECR collection density).
+4. All 34 sites have 3 bouts in their usual year. Bout seasons come from the
+   collection dates until the bundles carry NEON's `boutNumber`; the producer
+   writes it from the next full fetch and the release verifier replays it from
+   the raw field table.
+
+Not checked here: NEON's own `boutNumber` values (no raw table was read for this
+change), and how the date rule meets NEON's 2026 sampling windows. No
+eligibility rule, denominator or committed bundle changed.
+
 ## Production closure gates
 
 Candidate readiness is not production proof. Operational closure status is
