@@ -3251,13 +3251,13 @@
       "checksum": "014972d4e53af63d387cb2323688d674"
     },
     "release/production-identity.json": {
-      "checksum": "bb32fa0151cac84310248e8a7e7680d6"
+      "checksum": "9f56f8f46cda6b586616e38c05c4e878"
     },
     "server.R": {
       "checksum": "27b34ccada7951f5599877f233a1d79c"
     },
     "ui.R": {
-      "checksum": "4a3c95b9231414a382bba33ff34c6e6a"
+      "checksum": "9bb972aade7af27386e62396ea4ffd3b"
     },
     "www/app.js": {
       "checksum": "6d17f2e8830940be3c2f6676a0fbb770"
@@ -3270,6 +3270,9 @@
     },
     "www/assets/inverts-living-poster-v2.webp": {
       "checksum": "e1acfd9d3aca6a89642dc5a076562e96"
+    },
+    "www/dialog-focus.js": {
+      "checksum": "8f62d373fa194fc91c31a124a2ef33ed"
     },
     "www/inverts.css": {
       "checksum": "8945e8a988d01b157255ad0de04ef310"

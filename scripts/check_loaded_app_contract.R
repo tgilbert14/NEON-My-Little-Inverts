@@ -816,7 +816,7 @@ em_dash_hits <- function(file) {
   sum(grepl("\u2014|&mdash;|&#8212;|&#x2014;", code, perl = TRUE))
 }
 for (file in c("server.R", "R/inv_helpers.R", "R/report_pdf.R",
-               "R/sampling_notes.R", "www/pincards.js")) {
+               "R/sampling_notes.R", "www/pincards.js", "www/dialog-focus.js")) {
   expect(em_dash_hits(file) == 0L,
          sprintf("%s has no em dash on a non-comment line", file))
 }

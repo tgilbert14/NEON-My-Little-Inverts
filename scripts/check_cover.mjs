@@ -419,6 +419,7 @@ const emDashSources = [
   ["R/climate.R", "r"],
   ["www/app.js", "js"],
   ["www/pincards.js", "js"],
+  ["www/dialog-focus.js", "js"],
 ];
 // A comment line starts (after blanks) with # in R, or with //, /* or * in JS.
 // JS lines inside an open /* ... */ block also count as comment lines.
