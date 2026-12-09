@@ -1,5 +1,13 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-09: dialog focus returns to the opener [Claude] (America/Phoenix)
+
+- `www/dialog-focus.js`, the shared suite block (byte copy, md5
+  `362590c1766591421ef3d73020197f60`), loaded in `ui.R` right after
+  `pincards.js` with `asset_url()`. Next action: the lead decides where the
+  committed browser check lives (`ci/phone.mjs` is a suite template file),
+  then reviews the draft pull request.
+
 ## 2026-12-06: shared layer 2026-12-4, statistics kept on one line, and the CI guard (America/Phoenix)
 
 - Branch `layer/2026-12-4` from `origin/main` at `5c03a45`, for a draft pull
