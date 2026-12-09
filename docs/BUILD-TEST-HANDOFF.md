@@ -2,11 +2,11 @@
 
 ## 2026-12-09: dialog focus returns to the opener [Claude] (America/Phoenix)
 
-- `www/dialog-focus.js`, the shared suite block (version 3, byte copy, md5
-  `338865f7e26cdabb3a69d02cb55c52fc`), loaded in `ui.R` right after
+- `www/dialog-focus.js`, the shared suite block (version 4, byte copy, md5
+  `8f62d373fa194fc91c31a124a2ef33ed`), loaded in `ui.R` right after
   `pincards.js` with `asset_url()`. The phone session checks it through
   `DIALOG_OPENERS` in `ci/app.conf` (template `ci/phone.mjs` md5
-  `a6fd7e7ec2cceedafa92476f83a0fb97`). Next action: the lead reviews the draft
+  `e36cabf38645d40ddc859727a9320336`). Next action: the lead reviews the draft
   pull request.
 
 ## 2026-12-06: shared layer 2026-12-4, statistics kept on one line, and the CI guard (America/Phoenix)
