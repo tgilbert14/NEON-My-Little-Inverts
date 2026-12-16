@@ -1,5 +1,38 @@
 # My Little Inverts: build/test handoff
 
+## 2026-12-15: shared climate layer of 2026-12-15 [Claude] (America/Phoenix)
+
+- Branch `fix/stat-line-breaks` from `origin/main` at `38941c5`, for a draft
+  pull request to `main`; a bounded worker for the lead, following
+  `neon-polish-2026-12/BATCH-2026-12-15-BRIEF.md`.
+- `R/climate.R` (`846fe21e`) and `scripts/test_climate.R` (`7d518b0a`) copied
+  byte for byte from `LAYER-2026-12-15`. `climate_nbsp()` now also binds <,
+  >, and the two or-equal signs beside r and p, typed or as HTML names. No
+  card line changes: the old and new `climate_nbsp()` give the same text for
+  all 126 card lines the layer test builds.
+- Nothing new is wrapped: the card's `line()` helper, the detail's "in
+  context" sentence and its setting line already pass through
+  `climate_nbsp()`, and the app prints no statistic of its own as page text.
+- Measured (this Mac, Playwright 1.62.1 Chromium, mobile viewport with touch,
+  `INV_LIVE=0`, no NEON token, outside requests refused; `main` from
+  `git archive`): SYCA, WLOU and COMO at 320, 375 and 390 px, the Event
+  strata card for both yearly numbers and its detail. On `main` and here
+  alike: 15 r or p statistics read, 0 split, each one bound by a no-break
+  space. The statistic text is the same; no console or page errors.
+- Release identity
+  `sha256:768dfe0ca79022a80c100a285f2b302cb088aa5ce0ab241bd760655560dcaed6`
+  at `38941c5`, now
+  `sha256:05d1bbb0476973b6f439837bc1063daedbe73d0bc60fb6b446937c0ba738fdbe`,
+  by `node ci/manifest.mjs fix` (its PRE_FIX); two manifest checksums
+  (`R/climate.R`, `release/production-identity.json`), 65 files.
+- `BOOT_PORT=8430 bash ci/local.sh` passed (1 min 40 s): 86 climate checks
+  with 5 skipped, 187 loaded-app contract checks, the identity rewrite, boot
+  ok, "phone ok: ?site=SYCA, then HOPB through the picker, at 390 px",
+  manifest 65 files.
+- Not verified: WebKit, Firefox, a real phone, other widths, text Plotly
+  draws as SVG, the deployed app, the refresh workflow (not dispatched).
+- Next action: the lead reviews the draft pull request.
+
 ## 2026-12-09: dialog focus returns to the opener [Claude] (America/Phoenix)
 
 - `www/dialog-focus.js`, the shared suite block (version 4, byte copy, md5
